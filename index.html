@@ -1,0 +1,2057 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>nubl OS — Mobile Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg-canvas: #000000;
+      --bg-elevated: #1c1c1e;
+      --bg-grouped: #000000;
+      --text-primary: #ffffff;
+      --text-secondary: #98989d;
+      --separator: rgba(255, 255, 255, 0.12);
+      --accent: #0a84ff;
+      --bezel-color: #4a4845;
+      --bezel-highlight: rgba(255, 255, 255, 0.28);
+      --spring-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #141417;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .phone-stage {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      transition: padding 0.35s var(--spring-ease);
+    }
+
+    .phone-frame {
+      position: relative;
+      width: 390px;
+      height: 844px;
+      max-height: 92vh;
+      aspect-ratio: 390 / 844;
+      background: var(--bezel-color);
+      border-radius: 52px;
+      padding: 11px;
+      box-shadow:
+        0 0 0 2px var(--bezel-highlight),
+        0 28px 65px rgba(0, 0, 0, 0.55),
+        inset 0 0 0 2px #161618;
+      transition:
+        width 0.35s var(--spring-ease),
+        height 0.35s var(--spring-ease),
+        max-height 0.35s var(--spring-ease),
+        border-radius 0.35s var(--spring-ease),
+        padding 0.35s var(--spring-ease),
+        box-shadow 0.35s var(--spring-ease),
+        background 0.25s ease;
+    }
+
+    body.desk-mode:not(.fullscreen-os) .phone-frame {
+      width: 844px;
+      height: 390px;
+      max-width: 95vw;
+      max-height: 88vh;
+      aspect-ratio: 844 / 390;
+      border-radius: 40px;
+    }
+    body.desk-mode:not(.fullscreen-os) .phone-screen { border-radius: 30px; }
+    body.desk-mode .hw-btn { display: none !important; }
+
+    body.fullscreen-os { padding: 0; background: #000000; }
+    body.fullscreen-os .phone-stage { width: 100vw; height: 100vh; padding: 0; }
+    body.fullscreen-os .phone-frame {
+      width: 100vw; height: 100vh; max-width: 100vw; max-height: 100vh;
+      aspect-ratio: auto; border-radius: 0; padding: 0; box-shadow: none; background: #000000;
+    }
+    body.fullscreen-os .hw-btn, body.fullscreen-os .exit-fs-chip { display: none !important; }
+    body.fullscreen-os .phone-screen { border-radius: 0; }
+
+    .exit-fs-chip {
+      position: fixed; top: 14px; right: 14px; z-index: 200;
+      background: rgba(28, 28, 30, 0.88); color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 999px;
+      padding: 7px 13px; font-size: 12px; font-weight: 500; cursor: pointer;
+    }
+
+    .hw-btn {
+      position: absolute; background: var(--bezel-color);
+      border: 1px solid rgba(255, 255, 255, 0.18); cursor: pointer;
+      transition: transform 0.12s ease, filter 0.12s ease; z-index: 5;
+    }
+    .hw-btn:active { filter: brightness(0.84); }
+    .hw-btn-action { left: -5px; top: 16%; width: 4px; height: 30px; border-radius: 3px 0 0 3px; }
+    .hw-btn-vol-up { left: -5px; top: 22%; width: 4px; height: 54px; border-radius: 3px 0 0 3px; }
+    .hw-btn-vol-down { left: -5px; top: 30%; width: 4px; height: 54px; border-radius: 3px 0 0 3px; }
+    .hw-btn-power { right: -5px; top: 24%; width: 4px; height: 82px; border-radius: 0 3px 3px 0; }
+
+    .phone-screen {
+      position: relative; width: 100%; height: 100%;
+      border-radius: 42px; overflow: hidden; background: #000000;
+      color: var(--text-primary);
+    }
+
+    .vol-pill {
+      position: absolute; left: 14px; top: 185px; width: 34px; height: 124px;
+      background: rgba(28, 28, 30, 0.96); border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 999px; z-index: 95; padding: 5px; display: flex; align-items: flex-end;
+      opacity: 0; transform: translateX(-16px); pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.28s var(--spring-ease);
+    }
+    .vol-pill.show { opacity: 1; transform: translateX(0); }
+    .vol-fill { width: 100%; height: 65%; background: #ffffff; border-radius: 999px; transition: height 0.15s ease; }
+
+    /* Top Dual-Zone Pull Area (iOS-like: left = notifications, right = control center) */
+    .status-bar {
+      position: absolute; top: 0; left: 0; right: 0; height: 44px; padding: 0 22px;
+      display: grid; grid-template-columns: 1fr 1fr; align-items: center;
+      font-size: 13px; font-weight: 600; z-index: 92; pointer-events: auto;
+      color: #ffffff;
+      transition: opacity 0.35s ease;
+    }
+    .sb-zone-left { display: flex; align-items: center; justify-content: flex-start; height: 100%; cursor: grab; touch-action: none; }
+    .sb-zone-right { display: flex; align-items: center; justify-content: flex-end; gap: 8px; height: 100%; cursor: grab; touch-action: none; font-size: 12px; }
+
+    /* Boot Layer */
+    .boot-layer {
+      position: absolute; inset: 0; background: #000000; z-index: 120;
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      padding: 68px 22px 44px; color: #ffffff;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    .boot-layer.hidden-boot { opacity: 0; visibility: hidden; pointer-events: none; }
+    .boot-center { position: relative; width: 100%; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
+    .boot-logo-wrap { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; text-align: center; }
+    .boot-logo-img { width: 124px; height: 124px; object-fit: contain; border-radius: 26px; }
+    .dmesg-overlay {
+      position: absolute; inset: 12px 0; z-index: 5; pointer-events: none;
+      display: flex; flex-direction: column; justify-content: flex-end; padding: 8px 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 10px; line-height: 1.38; color: rgba(255, 255, 255, 0.56);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); overflow: hidden;
+    }
+
+    /* Lock Screen + Moving AOD State */
+    .lock-screen {
+      position: absolute; inset: 0; z-index: 60; background: #000000; overflow: hidden;
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      padding: 68px 24px 36px; color: #ffffff;
+      transition: transform 0.5s var(--spring-ease), opacity 0.35s ease; cursor: pointer;
+    }
+    .lock-screen.unlocked { transform: translateY(-100%); pointer-events: none; }
+    .ls-layer-bg {
+      position: absolute; inset: 0; background-size: cover; background-position: center; z-index: 1;
+      transition: opacity 0.65s ease, filter 0.65s ease;
+    }
+    .ls-layer-clock {
+      position: relative; z-index: 2; margin-top: 24px; text-align: center;
+      transform: translateY(0px);
+      transition: transform 0.75s var(--spring-ease), opacity 0.45s ease;
+    }
+    .ls-date {
+      font-size: 15px; font-weight: 500; color: rgba(255, 255, 255, 0.88); margin-bottom: 2px;
+      transition: opacity 0.45s ease;
+    }
+    .ls-clock {
+      font-weight: 700; line-height: 0.96; letter-spacing: -0.03em; color: #ffffff;
+      transition: font-size 0.2s ease, opacity 0.55s ease, transform 0.75s var(--spring-ease);
+    }
+    .ls-layer-depth {
+      position: absolute; inset: 0; z-index: 3; pointer-events: none; display: none;
+      transition: opacity 0.6s ease;
+    }
+    .ls-layer-depth.active { display: block; }
+    .ls-bottom {
+      position: relative; z-index: 4; width: 100%; display: flex; flex-direction: column; align-items: center;
+      transition: opacity 0.45s ease;
+    }
+    .ls-actions { width: 100%; display: flex; justify-content: flex-start; padding: 0 8px; }
+    .ls-circle-btn {
+      width: 46px; height: 46px; border-radius: 50%; background: rgba(44, 44, 46, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.14); color: #ffffff;
+      display: flex; align-items: center; justify-content: center; font-size: 18px; cursor: pointer;
+    }
+
+    /* AOD active on Lock Screen: bg & chrome fade out, clock shifts smoothly down */
+    .phone-screen.aod-mode .status-bar { opacity: 0.22; }
+    .phone-screen.aod-mode .lock-screen { background: #000000; }
+    .phone-screen.aod-mode .ls-layer-bg { opacity: 0; filter: brightness(0); }
+    .phone-screen.aod-mode .ls-layer-depth { opacity: 0; }
+    .phone-screen.aod-mode .ls-bottom { opacity: 0; pointer-events: none; }
+    .phone-screen.aod-mode .ls-date { opacity: 0.55; }
+    .phone-screen.aod-mode .ls-layer-clock { transform: translateY(155px); }
+    .phone-screen.aod-mode .ls-clock { opacity: 0.72; }
+    .phone-screen.aod-mode .home-bar-zone { opacity: 0.15; }
+
+    .ls-customizer {
+      position: absolute; left: 12px; right: 12px; bottom: 20px; z-index: 65;
+      background: rgba(28, 28, 30, 0.94); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 26px; padding: 16px; color: #ffffff;
+      display: none; flex-direction: column; gap: 12px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+    }
+    .ls-customizer.open { display: flex; }
+
+    /* Home Screen */
+    .home-screen {
+      position: absolute; inset: 0; z-index: 30; background: #1c1c1e;
+      background-size: cover; background-position: center;
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 58px 18px 26px; transition: transform 0.45s var(--spring-ease), filter 0.35s ease;
+    }
+    .home-screen.app-active { transform: scale(0.95); filter: brightness(0.82); }
+    .pages-viewport { width: 100%; overflow: hidden; flex: 1; }
+    .pages-slider { display: flex; width: 200%; height: 100%; transition: transform 0.42s var(--spring-ease); }
+    .home-page { width: 50%; flex-shrink: 0; display: flex; flex-direction: column; gap: 16px; padding-top: 6px; }
+    .app-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px 12px;
+      justify-items: center; align-content: start; min-height: 360px; padding: 4px;
+      border-radius: 20px; transition: background 0.15s ease, outline 0.15s ease;
+    }
+    .app-grid.drag-target { background: rgba(255, 255, 255, 0.08); outline: 1px dashed rgba(255, 255, 255, 0.35); }
+    .app-tile {
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      cursor: grab; touch-action: none; position: relative;
+      transition: transform 0.14s var(--spring-ease), opacity 0.14s ease;
+    }
+    .app-tile.drag-source { opacity: 0.25; }
+    .app-tile.drag-over .app-icon-box { outline: 2px solid #0a84ff; transform: scale(1.06); }
+    .app-icon-box {
+      width: 58px; height: 58px; border-radius: 15px; display: flex; align-items: center; justify-content: center;
+      font-size: 24px; font-weight: 600; color: #ffffff; overflow: hidden;
+      transition: transform 0.16s var(--spring-ease), outline 0.12s ease;
+    }
+    .app-tile:active .app-icon-box { transform: scale(0.92); }
+    .app-icon-box img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+    .app-label {
+      font-size: 11px; font-weight: 500; color: #ffffff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+      max-width: 74px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center;
+    }
+
+    .liquid-dock {
+      width: 100%; background: rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 28px; padding: 11px 12px;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; justify-items: center; margin-bottom: 12px;
+      transition: background 0.15s ease, outline 0.15s ease;
+    }
+    .liquid-dock.drag-target { background: rgba(10, 132, 255, 0.24); outline: 1px dashed rgba(255, 255, 255, 0.6); }
+    .liquid-dock .app-label { display: none; }
+
+    .drag-ghost {
+      position: fixed; z-index: 999; pointer-events: none;
+      width: 66px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+      transform: translate(-50%, -50%) scale(1.14);
+      filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.55));
+    }
+    .drag-ghost .app-icon-box { width: 60px; height: 60px; }
+
+    /* GNOME-like DE */
+    .gnome-desk {
+      position: absolute; inset: 0; z-index: 45;
+      background: linear-gradient(135deg, #241f31 0%, #1c71d8 52%, #2ec27e 100%);
+      background-size: cover; background-position: center;
+      display: none; flex-direction: column; color: #ffffff;
+    }
+    .gnome-desk.active { display: flex; }
+    .gnome-topbar {
+      height: 28px; background: rgba(0, 0, 0, 0.85);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 14px; font-size: 12px; font-weight: 600; flex-shrink: 0;
+    }
+    .gnome-workspace {
+      flex: 1; display: flex; flex-direction: column; justify-content: space-between;
+      position: relative; overflow: hidden; padding: 14px 16px 12px;
+    }
+    .gnome-desktop-icons { flex: 1; display: flex; flex-direction: row; flex-wrap: wrap; align-content: flex-start; gap: 14px; padding: 6px; }
+    .gnome-dock {
+      background: rgba(20, 20, 24, 0.72); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 18px; padding: 8px 14px;
+      display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 14px; z-index: 2; align-self: center;
+    }
+    .gnome-dock-item {
+      width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+      font-size: 19px; font-weight: 600; overflow: hidden; cursor: pointer; transition: transform 0.15s ease;
+    }
+    .gnome-dock-item:hover { transform: scale(1.12) translateY(-2px); }
+    .gnome-dock-item img { width: 100%; height: 100%; object-fit: cover; }
+    .gnome-shortcut {
+      width: 76px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+      padding: 8px 4px; border-radius: 12px; cursor: pointer; transition: background 0.15s ease;
+    }
+    .gnome-shortcut:hover { background: rgba(255, 255, 255, 0.14); }
+    .gnome-shortcut-icon {
+      width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
+      font-size: 20px; font-weight: 600; overflow: hidden; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+    .gnome-shortcut-icon img { width: 100%; height: 100%; object-fit: cover; }
+    .gnome-shortcut-label { font-size: 11px; font-weight: 500; text-align: center; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); }
+
+    /* Full-Screen App Viewport */
+    .app-viewport {
+      position: absolute; z-index: 55; background: var(--bg-canvas); color: var(--text-primary);
+      display: none; flex-direction: column; overflow: hidden; will-change: transform, border-radius;
+    }
+    .app-viewport.visible { display: flex; }
+    .app-header {
+      padding: 46px 18px 10px; background: var(--bg-canvas);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .app-scroll { flex: 1; overflow-y: auto; padding: 6px 16px 64px; }
+
+    /* HyperOS-like Settings */
+    .mi-title { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; margin: 2px 4px 14px; color: var(--text-primary); }
+    .mi-search {
+      display: flex; align-items: center; gap: 8px; background: rgba(118, 118, 128, 0.22);
+      border-radius: 999px; padding: 10px 14px; font-size: 14px; color: var(--text-secondary); margin-bottom: 16px;
+    }
+    .mi-card { background: var(--bg-elevated); border-radius: 18px; overflow: hidden; margin-bottom: 14px; }
+    .mi-row {
+      padding: 13px 16px; display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; border-bottom: 1px solid var(--separator); cursor: pointer;
+    }
+    .mi-row:last-child { border-bottom: none; }
+    .mi-row:active { background: rgba(255, 255, 255, 0.06); }
+    .mi-row-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
+    .mi-icon {
+      width: 30px; height: 30px; border-radius: 9px; display: flex; align-items: center; justify-content: center;
+      font-size: 16px; font-weight: 600; color: #ffffff; flex-shrink: 0; overflow: hidden;
+    }
+    .mi-icon img { width: 100%; height: 100%; object-fit: cover; }
+    .mi-row-label { font-size: 15px; font-weight: 500; color: var(--text-primary); }
+    .mi-row-right { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-secondary); flex-shrink: 0; }
+    .mi-chevron { font-size: 16px; color: #6e6e73; line-height: 1; }
+
+    /* About nubl OS Screen */
+    .about-hero {
+      border-radius: 24px;
+      padding: 32px 20px 26px;
+      text-align: center;
+      color: #ffffff;
+      background: linear-gradient(160deg, #1b2a6b 0%, #2a194a 58%, #101427 100%);
+      margin-bottom: 14px;
+    }
+    .about-pill-row {
+      background: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 18px;
+      padding: 13px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #ffffff;
+      margin-bottom: 9px;
+      cursor: pointer;
+    }
+    .dark-bg-wrap {
+      background: linear-gradient(180deg, #101427 0%, #17122b 100%);
+      border-radius: 22px;
+      padding: 14px;
+      margin: 0 -2px 14px;
+    }
+
+    .ios-group-title { font-size: 12px; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin: 14px 4px 6px; }
+    .ios-card { background: var(--bg-elevated); border-radius: 14px; overflow: hidden; }
+    .ios-row { padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--separator); }
+    .ios-row:last-child { border-bottom: none; }
+
+    .ios-switch { position: relative; width: 46px; height: 27px; flex-shrink: 0; }
+    .ios-switch input { opacity: 0; width: 0; height: 0; }
+    .ios-slider { position: absolute; inset: 0; background: #39393d; border-radius: 999px; cursor: pointer; transition: background 0.22s ease; }
+    .ios-slider::before {
+      content: ""; position: absolute; width: 23px; height: 23px; left: 2px; top: 2px;
+      background: #ffffff; border-radius: 50%; transition: transform 0.24s var(--spring-ease);
+    }
+    .ios-switch input:checked + .ios-slider { background: #34c759; }
+    .ios-switch input:checked + .ios-slider::before { transform: translateX(19px); }
+
+    /* iOS-style Independent Top Shades */
+    .shade-panel {
+      position: absolute; inset: 0; z-index: 88;
+      background: rgba(14, 14, 18, 0.92); backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);
+      padding: 56px 16px 34px; display: flex; flex-direction: column; justify-content: space-between; color: #ffffff;
+      transform: translateY(-100%); opacity: 0; pointer-events: none;
+      transition: transform 0.36s var(--spring-ease), opacity 0.22s ease;
+    }
+    .shade-panel.open { transform: translateY(0); opacity: 1; pointer-events: auto; }
+    .shade-handle {
+      width: 44px; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.35);
+      margin: 0 auto; cursor: grab; touch-action: none;
+    }
+    .notif-card {
+      background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; gap: 3px;
+    }
+    .cc-tile {
+      border-radius: 20px; padding: 14px; background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.08); display: flex; flex-direction: column; justify-content: space-between;
+      min-height: 76px; cursor: pointer; transition: background 0.18s ease, transform 0.12s ease;
+    }
+    .cc-tile:active { transform: scale(0.96); }
+    .cc-tile.active { background: #0a84ff; color: #ffffff; }
+    .cc-tile.active-green { background: #34c759; color: #ffffff; }
+
+    /* Fast Black Log Overlay */
+    .jb-overlay {
+      position: absolute; inset: 0; z-index: 130;
+      background: #000000; color: #d4d4d8;
+      display: none; flex-direction: column; justify-content: space-between;
+      padding: 18px 10px 16px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      overflow: hidden;
+    }
+    .jb-overlay.active { display: flex; }
+    .jb-log-stream {
+      flex: 1; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end;
+      font-size: 9.5px; line-height: 1.15; gap: 0; white-space: nowrap; text-overflow: ellipsis;
+    }
+
+    .home-bar-zone {
+      position: absolute; bottom: 0; left: 0; right: 0; height: 26px; z-index: 98;
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+      transition: opacity 0.35s ease;
+    }
+    .home-bar-pill { width: 128px; height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.78); }
+    body.desk-mode .home-bar-zone { display: none; }
+  </style>
+</head>
+<body>
+  <button id="exitFullscreenBtn" class="exit-fs-chip hidden" onclick="setFullscreenMode(false)">
+    Выйти из полноэкранного режима
+  </button>
+
+  <div class="phone-stage">
+    <div class="phone-frame" id="phoneFrame">
+      <button class="hw-btn hw-btn-action" title="Турбо-режим" onclick="toggleGameBoost()"></button>
+      <button class="hw-btn hw-btn-vol-up" title="Громкость +" onclick="adjustVolume(10)"></button>
+      <button class="hw-btn hw-btn-vol-down" title="Громкость -" onclick="adjustVolume(-10)"></button>
+      <button class="hw-btn hw-btn-power" title="Питание / AOD" onclick="togglePower()"></button>
+
+      <div class="phone-screen" id="phoneScreen">
+        <!-- iOS Dual-Zone Top Status Bar -->
+        <div class="status-bar" id="statusBar">
+          <div class="sb-zone-left" id="sbLeftZone" title="Потяните вниз для уведомлений">
+            <span id="sbClock">09:41</span>
+          </div>
+          <div class="sb-zone-right" id="sbRightZone" title="Потяните вниз для центра управления">
+            <span id="sbBoost"></span>
+            <span id="sbWifi">ᯤ</span>
+            <span id="sbBt">ᛒ</span>
+            <span class="font-mono text-[11px]">100%</span>
+          </div>
+        </div>
+
+        <!-- Volume HUD -->
+        <div class="vol-pill" id="volPill">
+          <div class="vol-fill" id="volFill"></div>
+        </div>
+
+        <!-- 1. BOOT LAYER -->
+        <div class="boot-layer" id="bootLayer">
+          <div class="w-full flex justify-between items-center text-[11px] font-mono text-neutral-400">
+            <span>nubl-boot • arm64</span>
+            <span id="bootPct">0%</span>
+          </div>
+          <div class="boot-center">
+            <div class="boot-logo-wrap">
+              <img id="bootLogoImg" class="boot-logo-img hidden" alt="nubl logo" />
+              <div id="bootLogoFallback" class="flex flex-col items-center">
+                <div class="text-4xl font-extrabold tracking-tight text-white">nubl</div>
+                <div class="text-[11px] tracking-[0.22em] uppercase text-neutral-400 mt-1">— custom rom —</div>
+              </div>
+            </div>
+            <div class="dmesg-overlay" id="dmesgBox"></div>
+          </div>
+          <div class="w-full">
+            <div class="w-full h-1 bg-neutral-800 rounded-full overflow-hidden">
+              <div id="bootProgress" class="h-full bg-white w-0 transition-all duration-200"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. LOCK SCREEN (also hosts moving AOD clock when aod-mode is active) -->
+        <div class="lock-screen" id="lockScreen">
+          <div class="ls-layer-bg" id="lsBg"></div>
+          <div class="ls-layer-clock">
+            <div class="ls-date" id="lsDate">Воскресенье, 20 декабря</div>
+            <div class="ls-clock" id="lsClock" style="font-size: 74px;">09:41</div>
+          </div>
+          <svg class="ls-layer-depth active" id="lsDepthSvg" viewBox="0 0 390 844" preserveAspectRatio="none">
+            <path d="M0,455 Q95,385 195,425 T390,395 L390,844 L0,844 Z" fill="#111318" />
+          </svg>
+          <div class="ls-bottom">
+            <div class="ls-actions">
+              <button class="ls-circle-btn" onclick="event.stopPropagation(); openControlShade();" title="Управление">⋮</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lock Screen Long-Press Customizer -->
+        <div class="ls-customizer" id="lsCustomizer" onclick="event.stopPropagation()">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-semibold">Экран блокировки</span>
+            <button onclick="closeLockCustomizer()" class="px-3 py-1 rounded-full bg-white text-black text-xs font-semibold cursor-pointer">Готово</button>
+          </div>
+          <div class="flex items-center justify-between text-xs">
+            <span>3D-глубина часов</span>
+            <label class="ios-switch">
+              <input id="lsDepthToggle" type="checkbox" checked onchange="updateLockClockStyle(state.clockSize, this.checked); persistState();" />
+              <span class="ios-slider"></span>
+            </label>
+          </div>
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span>Размер часов</span>
+              <span id="lsClockSizeVal">74px</span>
+            </div>
+            <input id="lsClockSizeRange" type="range" min="54" max="96" value="74" class="w-full" oninput="updateLockClockStyle(this.value, state.depthEnabled); document.getElementById('lsClockSizeVal').textContent = this.value + 'px'; persistState();" />
+          </div>
+          <div class="flex gap-2">
+            <button onclick="applyWallpaper(0)" class="flex-1 py-1.5 rounded-xl bg-white/15 text-xs cursor-pointer">Slate</button>
+            <button onclick="applyWallpaper(1)" class="flex-1 py-1.5 rounded-xl bg-white/15 text-xs cursor-pointer">Alpine</button>
+            <label class="flex-1 py-1.5 rounded-xl bg-[#0a84ff] text-xs text-center font-semibold cursor-pointer">
+              Файл
+              <input type="file" accept="image/*" class="hidden" onchange="setCustomWallpaper(this.files[0], 'mobile')" />
+            </label>
+          </div>
+        </div>
+
+        <!-- 3. HOME SCREEN -->
+        <div class="home-screen" id="homeScreen">
+          <div class="pages-viewport" id="pagesViewport">
+            <div class="pages-slider" id="pagesSlider">
+              <div class="home-page"><div class="app-grid" id="homeGridPage1" data-page="1"></div></div>
+              <div class="home-page"><div class="app-grid" id="homeGridPage2" data-page="2"></div></div>
+            </div>
+          </div>
+          <div class="flex flex-col items-center gap-2">
+            <div class="flex items-center gap-2">
+              <button id="pageDot0" onclick="setHomePage(0)" class="w-2 h-2 rounded-full bg-white cursor-pointer"></button>
+              <button id="pageDot1" onclick="setHomePage(1)" class="w-2 h-2 rounded-full bg-white/35 cursor-pointer"></button>
+            </div>
+            <div class="liquid-dock" id="dockGrid" data-page="dock"></div>
+          </div>
+        </div>
+
+        <!-- 3b. GNOME-like DE -->
+        <div class="gnome-desk" id="gnomeDesk">
+          <div class="gnome-topbar">
+            <span>Обзор</span>
+            <span id="gnomeClock">09:41</span>
+            <span>ᯤ ᛒ 100%</span>
+          </div>
+          <div class="gnome-workspace">
+            <div class="gnome-desktop-icons" id="gnomeDesktopIcons"></div>
+            <div class="gnome-dock" id="gnomeDock"></div>
+          </div>
+        </div>
+
+        <!-- 4. FULL-SCREEN APP VIEWPORT -->
+        <div class="app-viewport" id="appViewport">
+          <div class="app-header">
+            <button id="appBackBtn" onclick="onAppBack()" class="text-sm font-medium text-[var(--accent)] cursor-pointer">
+              ‹ Назад
+            </button>
+            <span id="appTitle" class="text-sm font-semibold"></span>
+            <span class="w-12"></span>
+          </div>
+          <div class="app-scroll" id="appBody"></div>
+        </div>
+
+        <!-- 5a. TOP NOTIFICATIONS SHADE (left pull) -->
+        <div class="shade-panel" id="notifShade">
+          <div class="space-y-3 flex-1 overflow-y-auto">
+            <div class="text-center text-xs font-semibold text-neutral-300">Уведомления</div>
+            <div id="notifList" class="space-y-2.5"></div>
+          </div>
+          <div class="pt-3" data-shade-handle="notif"><div class="shade-handle"></div></div>
+        </div>
+
+        <!-- 5b. TOP CONTROL CENTER SHADE (right pull) -->
+        <div class="shade-panel" id="ctrlShade">
+          <div class="space-y-3">
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="cc-tile active" id="ccWifiTile" onclick="toggleWifi(); refreshCC();">
+                <div class="text-lg">ᯤ</div>
+                <div>
+                  <div class="text-sm font-semibold">Wi-Fi</div>
+                  <div class="text-[11px] opacity-80" id="ccWifiSub">nublnet</div>
+                </div>
+              </div>
+
+              <div class="cc-tile active" id="ccBtTile" onclick="toggleBluetooth(); refreshCC();">
+                <div class="text-lg">ᛒ</div>
+                <div>
+                  <div class="text-sm font-semibold">Bluetooth</div>
+                  <div class="text-[11px] opacity-80" id="ccBtSub">Вкл</div>
+                </div>
+              </div>
+
+              <div class="cc-tile" id="ccBoostTile" onclick="toggleGameBoost(); refreshCC();">
+                <div class="text-lg">⚡</div>
+                <div>
+                  <div class="text-sm font-semibold">Турбо-режим</div>
+                  <div class="text-[11px] opacity-80" id="ccBoostSub">Выкл</div>
+                </div>
+              </div>
+
+              <div class="cc-tile" onclick="togglePower()">
+                <div class="text-lg">⏻</div>
+                <div class="text-sm font-semibold">AOD / Экран</div>
+              </div>
+
+              <div class="cc-tile col-span-2" onclick="closeShades(); enterDeskMode();">
+                <div class="text-lg">▣</div>
+                <div class="text-sm font-semibold">nubl desk</div>
+              </div>
+            </div>
+
+            <div class="rounded-2xl bg-white/10 p-3.5 space-y-2">
+              <div class="flex justify-between text-xs">
+                <span>Громкость PipeWire</span>
+                <span id="ccVolLabel">65%</span>
+              </div>
+              <input id="ccVolRange" type="range" min="0" max="100" value="65" oninput="adjustVolume(this.value - state.volume); refreshCC();" class="w-full" />
+            </div>
+          </div>
+          <div class="pt-3" data-shade-handle="ctrl"><div class="shade-handle"></div></div>
+        </div>
+
+        <!-- Fast Black Log Overlay (3s -> Reboot) -->
+        <div class="jb-overlay" id="jbOverlay">
+          <div class="jb-log-stream" id="jbLogBox"></div>
+        </div>
+
+        <div class="home-bar-zone" onclick="onHomeIndicatorTap()">
+          <div class="home-bar-pill"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'nubl_os_state_v1';
+    const BOOT_LOGO_URL = "";
+
+    const ICONS = {
+      phone: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQG9yXknEv4EMdN0a1m5C_HYOe-eRgrM1emR08OsYCFyQ&s=10",
+      settings: "https://play-lh.googleusercontent.com/YRc6q8nC7Az4IqWrqWAHPjmD3U0qQRwFf8YPS9SaBOeJp69LCYjZvf3P4PoiU6ofT4sIty1g_hsMoFGtJ0r-Nu4",
+      music: "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Youtube_Music_icon.svg/3840px-Youtube_Music_icon.svg.png?utm_source=ru.wikipedia.org&utm_campaign=index&utm_content=thumbnail",
+      pkghub: "https://pbs.twimg.com/profile_images/1534841519798108162/-v0MwZmi_400x400.png",
+      sideloader: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ6drGuvDgaoNPNPJALPiEp1I8M1GX-0EtsnsMPsMV5Kse_ZnafwrOtnz4&s=101",
+      breaker: "https://upload.wikimedia.org/wikipedia/commons/7/71/Tux_icon.svg?utm_source=de.wikipedia.org&utm_campaign=index&utm_content=original"
+    };
+
+    const BASE_APPS = [
+      { id: 'phone', page: 1, name: 'Телефон', color: '#34c759', badge: '✆', customIconUrl: ICONS.phone },
+      { id: 'settings', page: 1, name: 'Настройки', color: '#2c2c2e', badge: '⚙', customIconUrl: ICONS.settings },
+      { id: 'music', page: 1, name: 'Музыка', color: '#ff0033', badge: '♫', customIconUrl: ICONS.music },
+      { id: 'pkghub', page: 1, name: 'Pkg Hub', color: '#34c759', badge: '⊞', customIconUrl: ICONS.pkghub },
+      { id: 'term', page: 1, name: 'nubl-sh', color: '#1c1c1e', badge: '⌘', customIconUrl: '' },
+      { id: 'kernel', page: 1, name: 'Ядро nubl', color: '#ff9500', badge: '◉', customIconUrl: '' },
+      { id: 'lockbtn', page: 1, name: 'Блокировка', color: '#2c2c2e', badge: '⌖', customIconUrl: '' },
+      { id: 'nubldesk', page: 1, name: 'nubl desk', color: '#3584e4', badge: '▣', customIconUrl: '' },
+
+      { id: 'dock_phone', page: 'dock', name: 'Телефон', color: '#34c759', badge: '✆', customIconUrl: ICONS.phone },
+      { id: 'dock_music', page: 'dock', name: 'Музыка', color: '#ff0033', badge: '♫', customIconUrl: ICONS.music },
+      { id: 'dock_term', page: 'dock', name: 'nubl-sh', color: '#1c1c1e', badge: '⌘', customIconUrl: '' },
+      { id: 'dock_set', page: 'dock', name: 'Настройки', color: '#2c2c2e', badge: '⚙', customIconUrl: ICONS.settings }
+    ];
+
+    const WALLPAPERS = [
+      { id: 'slate', name: 'Slate', bg: 'linear-gradient(180deg, #2c3e50 0%, #1c222b 100%)', homeBg: 'linear-gradient(180deg, #232d3b 0%, #14171d 100%)' },
+      { id: 'alpine', name: 'Alpine', bg: 'linear-gradient(180deg, #3a6073 0%, #16222a 100%)', homeBg: 'linear-gradient(180deg, #2b4554 0%, #121a21 100%)' }
+    ];
+
+    const audioEngine = new Audio();
+
+    const state = {
+      locked: true,
+      aodActive: false,
+      deskMode: false,
+      activeShade: null, // 'notif' | 'ctrl' | null
+      homePage: 0,
+      volume: 65,
+      gameBoost: false,
+      fullscreenMode: false,
+      depthEnabled: true,
+      clockSize: 74,
+      bezelColor: '#4a4845',
+      wallpaperIndex: 0,
+      customMobileWallpaper: null,
+      customDeskWallpaper: null,
+      layoutOrder: null,
+      activeAppId: null,
+      settingsSubpage: null,
+      lastIconEl: null,
+      dialNumber: '',
+      wifiEnabled: true,
+      connectedWifi: 'nublnet',
+      wifiNetworks: [
+        { ssid: 'nublnet', signal: '100%', secured: true },
+        { ssid: 'nubl-mesh-5G', signal: '82%', secured: true },
+        { ssid: 'Campus_Guest', signal: '45%', secured: false }
+      ],
+      btEnabled: true,
+      btDevices: [
+        { name: 'WH-1000XM5', type: 'Аудио', connected: true },
+        { name: 'ThinkPad T14', type: 'ПК', connected: false },
+        { name: 'Keychron K2', type: 'Клавиатура', connected: false }
+      ],
+      notifications: [
+        { app: 'Pkg Hub', title: 'nubl-breaker готов', text: 'Откройте для активации патча.' }
+      ],
+      tracks: [],
+      currentTrackIndex: -1,
+      isPlaying: false,
+      trackProgress: 0,
+      trackDuration: 0,
+      termHistory: [
+        'nubl-sh 1.0 • kernel 4.9.337-nubl-arm64',
+        'Введите help для списка команд.'
+      ],
+      breakerReady: false,
+      sideloaderLog: [
+        '[sideloader] ожидает подготовки среды.'
+      ],
+      packages: [
+        {
+          id: 'breaker',
+          appId: 'breaker',
+          name: 'nubl-breaker',
+          pkgFile: 'nubl-breaker-v2.4.pkg',
+          layer: 'Core Patch',
+          desc: 'Утилита подготовки окружения и открытия nubl sideloader.',
+          color: '#1b1d24',
+          badge: '⚑',
+          customIconUrl: ICONS.breaker,
+          installed: false,
+          requiresBreaker: false
+        },
+        {
+          id: 'sideloader',
+          appId: 'sideloader',
+          name: 'nubl sideloader',
+          pkgFile: 'nubl-sideloader-1.9.pkg',
+          layer: 'Command Exec',
+          desc: 'Выполнение команд поверх системы.',
+          color: '#111827',
+          badge: '⌘',
+          customIconUrl: ICONS.sideloader,
+          installed: false,
+          requiresBreaker: true
+        },
+        {
+          id: 'telegram',
+          appId: 'pkg_tg',
+          name: 'Telegram.apk',
+          pkgFile: 'Telegram-arm64.apk',
+          layer: 'Waydroid',
+          desc: 'Мессенджер.',
+          color: '#2aabee',
+          badge: '✈',
+          customIconUrl: '',
+          installed: false,
+          requiresBreaker: false
+        },
+        {
+          id: 'obsidian',
+          appId: 'pkg_obs',
+          name: 'Obsidian.flatpak',
+          pkgFile: 'Obsidian-arm64.flatpak',
+          layer: 'Flatpak',
+          desc: 'Заметки в Markdown.',
+          color: '#7c3aed',
+          badge: '◈',
+          customIconUrl: '',
+          installed: false,
+          requiresBreaker: false
+        }
+      ]
+    };
+
+    function persistState() {
+      try {
+        const snapshot = {
+          homePage: state.homePage,
+          volume: state.volume,
+          gameBoost: state.gameBoost,
+          depthEnabled: state.depthEnabled,
+          clockSize: state.clockSize,
+          bezelColor: state.bezelColor,
+          wallpaperIndex: state.wallpaperIndex,
+          customMobileWallpaper: state.customMobileWallpaper,
+          customDeskWallpaper: state.customDeskWallpaper,
+          layoutOrder: state.layoutOrder,
+          breakerReady: state.breakerReady,
+          installedPkgIds: state.packages.filter(p => p.installed).map(p => p.id)
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+      } catch (e) {}
+    }
+
+    function restoreState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (typeof saved.homePage === 'number') state.homePage = saved.homePage;
+        if (typeof saved.volume === 'number') state.volume = saved.volume;
+        if (typeof saved.gameBoost === 'boolean') state.gameBoost = saved.gameBoost;
+        if (typeof saved.depthEnabled === 'boolean') state.depthEnabled = saved.depthEnabled;
+        if (typeof saved.clockSize === 'number') state.clockSize = saved.clockSize;
+        if (typeof saved.bezelColor === 'string') state.bezelColor = saved.bezelColor;
+        if (typeof saved.wallpaperIndex === 'number') state.wallpaperIndex = saved.wallpaperIndex;
+        if (typeof saved.customMobileWallpaper === 'string') state.customMobileWallpaper = saved.customMobileWallpaper;
+        if (typeof saved.customDeskWallpaper === 'string') state.customDeskWallpaper = saved.customDeskWallpaper;
+        if (Array.isArray(saved.layoutOrder)) state.layoutOrder = saved.layoutOrder;
+        if (typeof saved.breakerReady === 'boolean') state.breakerReady = saved.breakerReady;
+        if (Array.isArray(saved.installedPkgIds)) {
+          state.packages.forEach(p => {
+            p.installed = saved.installedPkgIds.includes(p.id);
+          });
+        }
+      } catch (e) {}
+    }
+
+    function resetSavedLayout() {
+      state.layoutOrder = null;
+      state.customMobileWallpaper = null;
+      state.customDeskWallpaper = null;
+      state.wallpaperIndex = 0;
+      localStorage.removeItem(STORAGE_KEY);
+      applyWallpaper(0);
+      applyDeskWallpaper();
+      renderHomeGrids();
+      if (state.activeAppId === 'settings') renderAppContent('settings');
+    }
+
+    function getAllApps() {
+      const dynamicApps = state.packages
+        .filter(p => p.installed)
+        .map((p, i) => ({
+          id: p.appId,
+          page: i >= 2 ? 2 : 1,
+          name: p.name,
+          color: p.color,
+          badge: p.badge,
+          customIconUrl: p.customIconUrl,
+          isDynamic: true
+        }));
+
+      const combined = [...BASE_APPS, ...dynamicApps];
+      if (!Array.isArray(state.layoutOrder) || state.layoutOrder.length === 0) return combined;
+
+      const map = new Map(combined.map(a => [a.id, { ...a }]));
+      const ordered = [];
+      state.layoutOrder.forEach(entry => {
+        if (map.has(entry.id)) {
+          const item = map.get(entry.id);
+          item.page = entry.page;
+          ordered.push(item);
+          map.delete(entry.id);
+        }
+      });
+      map.forEach(item => ordered.push(item));
+      return ordered;
+    }
+
+    function syncLayoutOrderFromApps(apps) {
+      state.layoutOrder = apps.map(a => ({ id: a.id, page: a.page }));
+      persistState();
+    }
+
+    audioEngine.volume = state.volume / 100;
+    audioEngine.addEventListener('timeupdate', () => {
+      state.trackProgress = audioEngine.currentTime || 0;
+      state.trackDuration = audioEngine.duration || 0;
+      const bar = document.getElementById('musicSeekBar');
+      const curEl = document.getElementById('musicCurTime');
+      const durEl = document.getElementById('musicDurTime');
+      if (bar && state.trackDuration > 0) bar.value = Math.floor((state.trackProgress / state.trackDuration) * 100);
+      if (curEl) curEl.textContent = formatSeconds(state.trackProgress);
+      if (durEl) durEl.textContent = formatSeconds(state.trackDuration);
+    });
+    audioEngine.addEventListener('ended', () => nextTrack());
+
+    function formatSeconds(sec) {
+      if (!sec || !isFinite(sec)) return '0:00';
+      return `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+    }
+
+    function updateStatusBadges() {
+      const wifiEl = document.getElementById('sbWifi');
+      const btEl = document.getElementById('sbBt');
+      const boostEl = document.getElementById('sbBoost');
+      if (wifiEl) wifiEl.textContent = state.wifiEnabled ? 'ᯤ' : '';
+      if (btEl) btEl.textContent = state.btEnabled ? 'ᛒ' : '';
+      if (boostEl) boostEl.textContent = state.gameBoost ? '⚡' : '';
+    }
+
+    /* iOS-like Dual-Zone Top Shades */
+    function openNotifShade() {
+      state.activeShade = 'notif';
+      document.getElementById('notifShade').classList.add('open');
+      document.getElementById('ctrlShade').classList.remove('open');
+      renderNotifications();
+    }
+
+    function openControlShade() {
+      state.activeShade = 'ctrl';
+      document.getElementById('ctrlShade').classList.add('open');
+      document.getElementById('notifShade').classList.remove('open');
+      refreshCC();
+    }
+
+    function closeShades() {
+      state.activeShade = null;
+      document.getElementById('notifShade').classList.remove('open');
+      document.getElementById('ctrlShade').classList.remove('open');
+    }
+
+    function renderNotifications() {
+      const list = document.getElementById('notifList');
+      if (!list) return;
+      if (state.notifications.length === 0) {
+        list.innerHTML = `<div class="notif-card text-xs text-neutral-400">Нет уведомлений</div>`;
+        return;
+      }
+      list.innerHTML = state.notifications.map(n => `
+        <div class="notif-card">
+          <div class="text-[10px] text-neutral-400 font-semibold uppercase">${n.app}</div>
+          <div class="text-xs font-semibold text-white">${n.title}</div>
+          <div class="text-[11px] text-neutral-300">${n.text}</div>
+        </div>
+      `).join('');
+    }
+
+    function setupDualShadeGestures() {
+      const bindPull = (el, openFn) => {
+        if (!el) return;
+        let startY = null, dragged = false;
+        el.addEventListener('pointerdown', (e) => { startY = e.clientY; dragged = false; });
+        el.addEventListener('pointermove', (e) => {
+          if (startY === null) return;
+          if (e.clientY - startY > 18) {
+            dragged = true;
+            openFn();
+            startY = null;
+          }
+        });
+        el.addEventListener('pointerup', () => {
+          if (!dragged && startY !== null) {
+            if (state.activeShade) closeShades();
+            else openFn();
+          }
+          startY = null;
+        });
+        el.addEventListener('pointercancel', () => { startY = null; });
+      };
+
+      bindPull(document.getElementById('sbLeftZone'), openNotifShade);
+      bindPull(document.getElementById('sbRightZone'), openControlShade);
+
+      document.querySelectorAll('[data-shade-handle]').forEach(handle => {
+        let startY = null;
+        handle.addEventListener('pointerdown', (e) => { startY = e.clientY; });
+        handle.addEventListener('pointermove', (e) => {
+          if (startY === null) return;
+          if (startY - e.clientY > 18) { closeShades(); startY = null; }
+        });
+        handle.addEventListener('pointerup', () => { startY = null; });
+      });
+    }
+
+    function toggleWifi() {
+      state.wifiEnabled = !state.wifiEnabled;
+      updateStatusBadges();
+      if (state.activeAppId === 'settings' && state.settingsSubpage === 'wifi') renderAppContent('settings');
+    }
+    function connectWifi(ssid) {
+      if (!state.wifiEnabled) return;
+      state.connectedWifi = ssid;
+      if (state.activeAppId === 'settings' && state.settingsSubpage === 'wifi') renderAppContent('settings');
+    }
+    function toggleBluetooth() {
+      state.btEnabled = !state.btEnabled;
+      updateStatusBadges();
+      if (state.activeAppId === 'settings' && state.settingsSubpage === 'bluetooth') renderAppContent('settings');
+    }
+    function toggleBtDevice(idx) {
+      if (!state.btEnabled || !state.btDevices[idx]) return;
+      const target = state.btDevices[idx];
+      const next = !target.connected;
+      state.btDevices.forEach((d, i) => { if (d.type === target.type && i !== idx) d.connected = false; });
+      target.connected = next;
+      if (state.activeAppId === 'settings' && state.settingsSubpage === 'bluetooth') renderAppContent('settings');
+    }
+
+    function setCustomWallpaper(file, mode) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = String(reader.result || '');
+        if (mode === 'desk') {
+          state.customDeskWallpaper = dataUrl;
+          applyDeskWallpaper();
+        } else {
+          state.customMobileWallpaper = dataUrl;
+          applyWallpaper(state.wallpaperIndex);
+        }
+        persistState();
+        if (state.activeAppId === 'settings') renderAppContent('settings');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function applyDeskWallpaper() {
+      const desk = document.getElementById('gnomeDesk');
+      if (!desk) return;
+      if (state.customDeskWallpaper) desk.style.backgroundImage = `url("${state.customDeskWallpaper}")`;
+      else desk.style.backgroundImage = 'linear-gradient(135deg, #241f31 0%, #1c71d8 52%, #2ec27e 100%)';
+    }
+
+    function importLocalAudio(fileList) {
+      if (!fileList || fileList.length === 0) return;
+      Array.from(fileList).forEach((file) => {
+        state.tracks.push({ name: file.name.replace(/\.[^/.]+$/, ''), fileName: file.name, type: (file.type || 'audio/local').toUpperCase(), url: URL.createObjectURL(file) });
+      });
+      if (state.currentTrackIndex === -1 && state.tracks.length > 0) playTrack(0);
+      else if (state.activeAppId === 'music') renderAppContent('music');
+    }
+    function playTrack(index) {
+      if (index < 0 || index >= state.tracks.length) return;
+      state.currentTrackIndex = index;
+      audioEngine.src = state.tracks[index].url;
+      audioEngine.play().then(() => { state.isPlaying = true; if (state.activeAppId === 'music') renderAppContent('music'); }).catch(() => { state.isPlaying = false; });
+    }
+    function togglePlayPause() {
+      if (state.tracks.length === 0) return;
+      if (state.currentTrackIndex === -1) { playTrack(0); return; }
+      if (audioEngine.paused) audioEngine.play().then(() => { state.isPlaying = true; if (state.activeAppId === 'music') renderAppContent('music'); });
+      else { audioEngine.pause(); state.isPlaying = false; if (state.activeAppId === 'music') renderAppContent('music'); }
+    }
+    function nextTrack() { if (state.tracks.length > 0) playTrack((state.currentTrackIndex + 1) % state.tracks.length); }
+    function prevTrack() { if (state.tracks.length > 0) playTrack((state.currentTrackIndex - 1 + state.tracks.length) % state.tracks.length); }
+    function seekTrack(percentVal) { if (audioEngine.duration && isFinite(audioEngine.duration)) audioEngine.currentTime = (Number(percentVal) / 100) * audioEngine.duration; }
+
+    function runTermCommand(rawCmd) {
+      const cmd = (rawCmd || '').trim();
+      if (!cmd) return;
+      state.termHistory.push(`nubl@shell:~$ ${cmd}`);
+      if (cmd === 'help') state.termHistory.push('Команды: uname -a, neofetch, ls, free -h, clear');
+      else if (cmd === 'uname -a') state.termHistory.push('Linux nubl 4.9.337-nubl-arm64 #1 SMP PREEMPT');
+      else if (cmd === 'neofetch') state.termHistory.push('ОС: nubl OS • Ядро: 4.9.337-nubl-arm64');
+      else if (cmd === 'ls') state.termHistory.push('Рабочий стол  Музыка  Пакеты  nubl.config');
+      else if (cmd === 'free -h') state.termHistory.push('Память: 7.6Gi всего, 2.9Gi занято, 4.7Gi свободно');
+      else if (cmd === 'clear') state.termHistory = [];
+      else state.termHistory.push(`nubl-sh: команда не найдена: ${cmd}`);
+      if (state.activeAppId === 'term') renderAppContent('term');
+    }
+
+    function runSideloaderExec(rawCmd) {
+      const cmd = (rawCmd || '').trim();
+      if (!cmd) return;
+      state.sideloaderLog.push(`$ ${cmd}`);
+      if (cmd === 'id') state.sideloaderLog.push('uid=0 gid=0');
+      else if (cmd === 'uname -a') state.sideloaderLog.push('Linux 4.9.337-nubl-arm64 aarch64');
+      else if (cmd === 'getprop') state.sideloaderLog.push('[ro.nubl.build]: [1.0.0.NUBL.D20]');
+      else if (cmd === 'dmesg') state.sideloaderLog.push('[0.000] dtbo loaded, binder=ok');
+      else if (cmd === 'ls') state.sideloaderLog.push('system/  vendor/  data/local/tmp/  dev/block/sda');
+      else if (cmd === 'clear') state.sideloaderLog = [];
+      else state.sideloaderLog.push(`[ok] ${cmd}`);
+      if (state.activeAppId === 'sideloader') renderAppContent('sideloader');
+    }
+
+    const FAST_BLACK_LOGS = [
+      '[  0.000102] OF: fdt: Reserved memory: 0x0000000085800000..0x0000000086000000',
+      '[  0.001420] cgroup:cgroup2: options:(memory_locale_layout)',
+      '[  0.003812] binder: 128:128 transaction failed 29189/-22, size 0-0 line 3192',
+      '[  0.006119] mmc0: new HS400 Enhanced strobe MMC card at address 0001',
+      '[  0.008450] kobject_uevent_env: uevent_suppress=0 seq=44182',
+      '[  0.011092] slab_alloc: kmalloc-2048 <0xffff000008a41200> callers=binder_thread_read',
+      '[  0.014773] drm_atomic_helper_commit_tail: plane=31 fb=118 crtc=0',
+      '[  0.018204] i2c-dev: adapter [msm_i2c] registered as minor 4',
+      '[  0.022911] page_alloc: order-2 GFP_ATOMIC pages=1024 migrated',
+      '[  0.027330] ext4_journal_check_start:83: detected aborted journal',
+      '[  0.031882] rcu_sched: rcu_preempt kthread starved for 14 jiffies',
+      '[  0.036519] pipewire-pulse: graph cycle 88214 quantum=256 rate=48000'
+    ];
+
+    function run3sLogsAndReboot(onDone) {
+      const overlay = document.getElementById('jbOverlay');
+      const box = document.getElementById('jbLogBox');
+      if (!overlay || !box) { if (onDone) onDone(); return; }
+
+      box.innerHTML = '';
+      overlay.classList.add('active');
+      const start = performance.now();
+      let tick = 0;
+
+      const timer = setInterval(() => {
+        tick++;
+        for (let i = 0; i < 16; i++) {
+          const line = document.createElement('div');
+          const sample = FAST_BLACK_LOGS[(tick * 7 + i) % FAST_BLACK_LOGS.length];
+          const hex = ((tick * 0x9e37 + i * 0x1337) >>> 0).toString(16).padStart(8, '0');
+          line.textContent = `${sample} :: 0x${hex}`;
+          box.appendChild(line);
+        }
+        while (box.children.length > 105) box.removeChild(box.firstChild);
+
+        if (performance.now() - start >= 3000) {
+          clearInterval(timer);
+          if (onDone) onDone();
+          overlay.classList.remove('active');
+          closeApp();
+          lockPhone();
+          startBootSequence();
+        }
+      }, 40);
+    }
+
+    let bootTimer = null;
+    let bootPct = 0;
+    const DMESG_LINES = [
+      '[ 0.000000] Linux version 4.9.337-nubl-arm64',
+      '[ 0.014820] nubl: custom ROM init',
+      '[ 0.042190] binder: ipc driver ready',
+      '[ 0.134005] dsi-panel: OLED calibrated',
+      '[ 0.310590] pipewire: audio graph started'
+    ];
+
+    function applyBootLogo() {
+      const imgEl = document.getElementById('bootLogoImg');
+      const fallbackEl = document.getElementById('bootLogoFallback');
+      if (!imgEl || !fallbackEl) return;
+      if (BOOT_LOGO_URL && BOOT_LOGO_URL.trim() !== '') {
+        imgEl.src = BOOT_LOGO_URL.trim();
+        imgEl.onload = () => { imgEl.classList.remove('hidden'); fallbackEl.classList.add('hidden'); };
+        imgEl.onerror = () => { imgEl.classList.add('hidden'); fallbackEl.classList.remove('hidden'); };
+      } else {
+        imgEl.classList.add('hidden'); fallbackEl.classList.remove('hidden');
+      }
+    }
+
+    function startBootSequence() {
+      const bootLayer = document.getElementById('bootLayer');
+      const dmesgBox = document.getElementById('dmesgBox');
+      const pctEl = document.getElementById('bootPct');
+      const barEl = document.getElementById('bootProgress');
+      if (bootTimer) { clearInterval(bootTimer); bootTimer = null; }
+      bootPct = 0;
+      if (dmesgBox) dmesgBox.innerHTML = '';
+      if (pctEl) pctEl.textContent = '0%';
+      if (barEl) barEl.style.width = '0%';
+      if (bootLayer) bootLayer.classList.remove('hidden-boot');
+      applyBootLogo();
+      let idx = 0;
+      bootTimer = setInterval(() => {
+        if (idx < DMESG_LINES.length && dmesgBox) {
+          const line = document.createElement('div');
+          line.textContent = DMESG_LINES[idx];
+          dmesgBox.appendChild(line);
+          idx++;
+        }
+        bootPct = Math.min(100, bootPct + 20);
+        if (pctEl) pctEl.textContent = `${bootPct}%`;
+        if (barEl) barEl.style.width = `${bootPct}%`;
+        if (bootPct >= 100) finishBoot();
+      }, 220);
+    }
+
+    function finishBoot() {
+      if (bootTimer) { clearInterval(bootTimer); bootTimer = null; }
+      document.getElementById('bootPct').textContent = '100%';
+      document.getElementById('bootProgress').style.width = '100%';
+      document.getElementById('bootLayer').classList.add('hidden-boot');
+    }
+
+    let lsPressTimer = null;
+    let lsLongPressed = false;
+    function setupLockScreenGestures() {
+      const ls = document.getElementById('lockScreen');
+      if (!ls) return;
+      const startPress = (e) => {
+        if (e.target.closest('.ls-circle-btn')) return;
+        lsLongPressed = false;
+        lsPressTimer = setTimeout(() => { lsLongPressed = true; openLockCustomizer(); }, 500);
+      };
+      const cancelPress = () => { if (lsPressTimer) { clearTimeout(lsPressTimer); lsPressTimer = null; } };
+      ls.addEventListener('pointerdown', startPress);
+      ls.addEventListener('pointerup', cancelPress);
+      ls.addEventListener('pointerleave', cancelPress);
+      ls.addEventListener('pointercancel', cancelPress);
+      ls.addEventListener('click', (e) => {
+        if (e.target.closest('.ls-circle-btn')) return;
+        if (document.getElementById('lsCustomizer').classList.contains('open')) return;
+        if (state.aodActive) { wakeFromAod(); return; }
+        if (!lsLongPressed) unlockPhone();
+      });
+    }
+    function openLockCustomizer() { document.getElementById('lsCustomizer').classList.add('open'); }
+    function closeLockCustomizer() { document.getElementById('lsCustomizer').classList.remove('open'); }
+    function unlockPhone() {
+      closeLockCustomizer();
+      state.aodActive = false;
+      document.getElementById('phoneScreen').classList.remove('aod-mode');
+      state.locked = false;
+      document.getElementById('lockScreen').classList.add('unlocked');
+    }
+    function lockPhone() {
+      closeLockCustomizer();
+      closeShades();
+      if (state.deskMode) exitDeskMode();
+      if (state.activeAppId) closeApp();
+      state.locked = true;
+      document.getElementById('lockScreen').classList.remove('unlocked');
+    }
+    function wakeFromAod() {
+      state.aodActive = false;
+      document.getElementById('phoneScreen').classList.remove('aod-mode');
+    }
+    function togglePower() {
+      const screen = document.getElementById('phoneScreen');
+      if (state.aodActive) {
+        wakeFromAod();
+        return;
+      }
+      lockPhone();
+      state.aodActive = true;
+      screen.classList.add('aod-mode');
+    }
+    function adjustVolume(delta) {
+      state.volume = Math.max(0, Math.min(100, state.volume + delta));
+      audioEngine.volume = state.volume / 100;
+      const fill = document.getElementById('volFill');
+      const pill = document.getElementById('volPill');
+      if (fill) fill.style.height = `${state.volume}%`;
+      if (pill) {
+        pill.classList.add('show');
+        clearTimeout(pill._hideTimer);
+        pill._hideTimer = setTimeout(() => pill.classList.remove('show'), 1400);
+      }
+      persistState();
+    }
+    function toggleGameBoost() { state.gameBoost = !state.gameBoost; updateStatusBadges(); persistState(); }
+
+    function enterDeskMode() {
+      if (state.activeAppId) closeApp();
+      state.deskMode = true;
+      document.body.classList.add('desk-mode');
+      document.getElementById('gnomeDesk').classList.add('active');
+      document.getElementById('statusBar').style.opacity = '0';
+      applyDeskWallpaper();
+      renderGnomeDesk();
+    }
+    function exitDeskMode() {
+      state.deskMode = false;
+      document.body.classList.remove('desk-mode');
+      document.getElementById('gnomeDesk').classList.remove('active');
+      document.getElementById('statusBar').style.opacity = '1';
+      if (state.activeAppId) closeApp();
+    }
+    function renderGnomeDesk() {
+      const dock = document.getElementById('gnomeDock');
+      const desktopIcons = document.getElementById('gnomeDesktopIcons');
+      if (!dock || !desktopIcons) return;
+      const allApps = getAllApps();
+      const dockApps = allApps.filter(a => ['phone', 'music', 'term', 'pkghub', 'settings'].includes(a.id));
+      dock.innerHTML = '';
+      dockApps.forEach(app => {
+        const el = document.createElement('div');
+        el.className = 'gnome-dock-item';
+        el.style.background = app.color;
+        el.innerHTML = renderIconContent(app);
+        el.onclick = () => openApp(app.id, el);
+        dock.appendChild(el);
+      });
+      const shortcuts = [
+        { id: 'exit_desk', name: 'Exit', color: '#e01b24', badge: '⏻', action: exitDeskMode },
+        { id: 'term', name: 'nubl-sh', color: '#1c1c1e', badge: '⌘', action: (el) => openApp('term', el) },
+        { id: 'pkghub', name: 'Pkg Hub', color: '#34c759', badge: '⊞', customIconUrl: ICONS.pkghub, action: (el) => openApp('pkghub', el) },
+        ...allApps.filter(a => a.isDynamic).map(a => ({
+          id: a.id, name: a.name, color: a.color, badge: a.badge, customIconUrl: a.customIconUrl,
+          action: (el) => openApp(a.id, el)
+        })),
+        { id: 'settings', name: 'Настройки', color: '#2c2c2e', badge: '⚙', customIconUrl: ICONS.settings, action: (el) => openApp('settings', el) }
+      ];
+      desktopIcons.innerHTML = '';
+      shortcuts.forEach(s => {
+        const item = document.createElement('div');
+        item.className = 'gnome-shortcut';
+        item.innerHTML = `<div class="gnome-shortcut-icon" style="background:${s.color};">${renderIconContent(s)}</div><div class="gnome-shortcut-label">${s.name}</div>`;
+        item.onclick = () => s.action(item.querySelector('.gnome-shortcut-icon'));
+        desktopIcons.appendChild(item);
+      });
+    }
+
+    function refreshCC() {
+      const wifiTile = document.getElementById('ccWifiTile');
+      const btTile = document.getElementById('ccBtTile');
+      const boostTile = document.getElementById('ccBoostTile');
+      const wifiSub = document.getElementById('ccWifiSub');
+      const btSub = document.getElementById('ccBtSub');
+      const boostSub = document.getElementById('ccBoostSub');
+      const volLabel = document.getElementById('ccVolLabel');
+      const volRange = document.getElementById('ccVolRange');
+
+      if (wifiTile) wifiTile.classList.toggle('active', state.wifiEnabled);
+      if (btTile) btTile.classList.toggle('active', state.btEnabled);
+      if (boostTile) boostTile.classList.toggle('active-green', state.gameBoost);
+
+      if (wifiSub) wifiSub.textContent = state.wifiEnabled ? state.connectedWifi : 'Выкл';
+      if (btSub) {
+        const activeDev = state.btDevices.find(d => d.connected);
+        btSub.textContent = state.btEnabled ? (activeDev ? activeDev.name : 'Вкл') : 'Выкл';
+      }
+      if (boostSub) boostSub.textContent = state.gameBoost ? 'Вкл' : 'Выкл';
+      if (volLabel) volLabel.textContent = `${state.volume}%`;
+      if (volRange) volRange.value = state.volume;
+    }
+
+    function onHomeIndicatorTap() {
+      if (state.activeShade) { closeShades(); return; }
+      if (state.aodActive) { wakeFromAod(); return; }
+      if (state.locked) { unlockPhone(); return; }
+      if (state.activeAppId) { closeApp(); return; }
+      setHomePage(0);
+    }
+
+    function renderIconContent(app) {
+      if (app.customIconUrl && app.customIconUrl.trim() !== '') {
+        return `<img src="${app.customIconUrl.trim()}" alt="${app.name}" onerror="this.remove();" />`;
+      }
+      return `<span>${app.badge}</span>`;
+    }
+
+    let dragSession = null;
+    function clearDragHighlights() {
+      document.querySelectorAll('.drag-target').forEach(el => el.classList.remove('drag-target'));
+      document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+      document.querySelectorAll('.drag-source').forEach(el => el.classList.remove('drag-source'));
+    }
+
+    function bindTileDrag(tile, app, iconBox) {
+      let startX = 0, startY = 0, timer = null, active = false, ghost = null;
+
+      const startDrag = (clientX, clientY) => {
+        active = true;
+        dragSession = { appId: app.id, fromPage: app.page, overContainer: null, overAppId: null };
+        tile.classList.add('drag-source');
+        ghost = document.createElement('div');
+        ghost.className = 'drag-ghost';
+        ghost.innerHTML = `<div class="app-icon-box" style="background:${app.color};">${renderIconContent(app)}</div><div class="app-label">${app.name}</div>`;
+        ghost.style.left = `${clientX}px`;
+        ghost.style.top = `${clientY}px`;
+        document.body.appendChild(ghost);
+      };
+
+      const onPointerMove = (e) => {
+        if (!active) {
+          if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) clearTimeout(timer);
+          return;
+        }
+        e.preventDefault();
+        if (ghost) { ghost.style.left = `${e.clientX}px`; ghost.style.top = `${e.clientY}px`; }
+
+        const screenRect = document.getElementById('phoneScreen').getBoundingClientRect();
+        if (e.clientX < screenRect.left + 32 && state.homePage > 0) setHomePage(0);
+        if (e.clientX > screenRect.right - 32 && state.homePage < 1) setHomePage(1);
+
+        clearDragHighlights();
+        tile.classList.add('drag-source');
+
+        const targetEl = document.elementFromPoint(e.clientX, e.clientY);
+        if (!targetEl) return;
+
+        const targetTile = targetEl.closest('.app-tile');
+        if (targetTile && targetTile.dataset.appId && targetTile.dataset.appId !== app.id) {
+          targetTile.classList.add('drag-over');
+          dragSession.overAppId = targetTile.dataset.appId;
+        } else {
+          dragSession.overAppId = null;
+        }
+
+        const container = targetEl.closest('[data-page]');
+        if (container) {
+          container.classList.add('drag-target');
+          dragSession.overContainer = container.dataset.page;
+        } else {
+          dragSession.overContainer = null;
+        }
+      };
+
+      const finishDrag = () => {
+        clearTimeout(timer);
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', finishDrag);
+        window.removeEventListener('pointercancel', finishDrag);
+        if (ghost) { ghost.remove(); ghost = null; }
+
+        if (!active) {
+          if (app.id === 'lockbtn') { lockPhone(); return; }
+          if (app.id === 'nubldesk') { enterDeskMode(); return; }
+          openApp(app.id, iconBox);
+          clearDragHighlights();
+          return;
+        }
+
+        const apps = getAllApps();
+        const fromIdx = apps.findIndex(a => a.id === app.id);
+        if (fromIdx !== -1 && dragSession) {
+          const [moved] = apps.splice(fromIdx, 1);
+          const destPage = dragSession.overContainer
+            ? (dragSession.overContainer === 'dock' ? 'dock' : Number(dragSession.overContainer))
+            : moved.page;
+          moved.page = destPage;
+
+          if (dragSession.overAppId) {
+            const toIdx = apps.findIndex(a => a.id === dragSession.overAppId);
+            if (toIdx !== -1) { moved.page = apps[toIdx].page; apps.splice(toIdx, 0, moved); }
+            else apps.push(moved);
+          } else {
+            apps.push(moved);
+          }
+          syncLayoutOrderFromApps(apps);
+          renderHomeGrids();
+        }
+        dragSession = null;
+        clearDragHighlights();
+      };
+
+      tile.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        startX = e.clientX; startY = e.clientY; active = false;
+        timer = setTimeout(() => startDrag(e.clientX, e.clientY), 180);
+        window.addEventListener('pointermove', onPointerMove, { passive: false });
+        window.addEventListener('pointerup', finishDrag);
+        window.addEventListener('pointercancel', finishDrag);
+      });
+    }
+
+    function renderHomeGrids() {
+      const p1 = document.getElementById('homeGridPage1');
+      const p2 = document.getElementById('homeGridPage2');
+      const dock = document.getElementById('dockGrid');
+      if (!p1 || !p2 || !dock) return;
+      p1.innerHTML = ''; p2.innerHTML = ''; dock.innerHTML = '';
+      getAllApps().forEach((app) => {
+        const tile = document.createElement('div');
+        tile.className = 'app-tile';
+        tile.dataset.appId = app.id;
+        tile.innerHTML = `<div class="app-icon-box" style="background:${app.color};">${renderIconContent(app)}</div><div class="app-label">${app.name}</div>`;
+        const iconBox = tile.querySelector('.app-icon-box');
+        bindTileDrag(tile, app, iconBox);
+        if (app.page === 1) p1.appendChild(tile);
+        else if (app.page === 2) p2.appendChild(tile);
+        else if (app.page === 'dock') dock.appendChild(tile);
+      });
+      if (state.deskMode) renderGnomeDesk();
+    }
+
+    function setHomePage(idx) {
+      state.homePage = idx;
+      document.getElementById('pagesSlider').style.transform = `translateX(-${idx * 50}%)`;
+      document.getElementById('pageDot0').className = `w-2 h-2 rounded-full cursor-pointer ${idx === 0 ? 'bg-white' : 'bg-white/35'}`;
+      document.getElementById('pageDot1').className = `w-2 h-2 rounded-full cursor-pointer ${idx === 1 ? 'bg-white' : 'bg-white/35'}`;
+      persistState();
+    }
+
+    function normalizeAppId(rawId) {
+      return { dock_phone: 'phone', dock_music: 'music', dock_term: 'term', dock_set: 'settings' }[rawId] || rawId;
+    }
+
+    function onAppBack() {
+      if (state.activeAppId === 'settings' && state.settingsSubpage) {
+        state.settingsSubpage = null;
+        renderAppContent('settings');
+        return;
+      }
+      closeApp();
+    }
+
+    function openApp(rawId, iconEl) {
+      const appId = normalizeAppId(rawId);
+      const viewport = document.getElementById('appViewport');
+      const screen = document.getElementById('phoneScreen');
+      const home = document.getElementById('homeScreen');
+      const statusBar = document.getElementById('statusBar');
+      if (!viewport || !screen) return;
+      if (state.aodActive) wakeFromAod();
+      if (state.locked) unlockPhone();
+      state.activeAppId = appId;
+      state.settingsSubpage = null;
+      state.lastIconEl = iconEl || null;
+      renderAppContent(appId);
+      viewport.classList.add('visible');
+      if (home && !state.deskMode) home.classList.add('app-active');
+      if (statusBar && !state.deskMode) statusBar.style.opacity = '1';
+
+      if (iconEl && iconEl.getBoundingClientRect) {
+        const screenRect = screen.getBoundingClientRect();
+        const iconRect = iconEl.getBoundingClientRect();
+        const scaleX = Math.max(0.12, iconRect.width / screenRect.width);
+        const scaleY = Math.max(0.06, iconRect.height / screenRect.height);
+        viewport.style.transition = 'none';
+        viewport.style.inset = '0';
+        viewport.style.transformOrigin = 'top left';
+        viewport.style.borderRadius = '24px';
+        viewport.style.transform = `translate(${iconRect.left - screenRect.left}px, ${iconRect.top - screenRect.top}px) scale(${scaleX}, ${scaleY})`;
+        void viewport.offsetWidth;
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          viewport.style.transition = 'transform 0.42s var(--spring-ease), border-radius 0.42s var(--spring-ease)';
+          viewport.style.transform = 'translate(0px, 0px) scale(1, 1)';
+          viewport.style.borderRadius = '0px';
+        }));
+      } else {
+        viewport.style.inset = '0'; viewport.style.transform = 'none';
+      }
+    }
+
+    function closeApp() {
+      const viewport = document.getElementById('appViewport');
+      const screen = document.getElementById('phoneScreen');
+      const home = document.getElementById('homeScreen');
+      if (!viewport) return;
+      if (home) home.classList.remove('app-active');
+      const iconEl = state.lastIconEl;
+      if (iconEl && screen) {
+        const screenRect = screen.getBoundingClientRect();
+        const iconRect = iconEl.getBoundingClientRect();
+        const scaleX = Math.max(0.12, iconRect.width / screenRect.width);
+        const scaleY = Math.max(0.06, iconRect.height / screenRect.height);
+        viewport.style.transition = 'transform 0.36s var(--spring-ease), border-radius 0.36s var(--spring-ease)';
+        viewport.style.transform = `translate(${iconRect.left - screenRect.left}px, ${iconRect.top - screenRect.top}px) scale(${scaleX}, ${scaleY})`;
+        viewport.style.borderRadius = '24px';
+        setTimeout(() => { viewport.classList.remove('visible'); viewport.style.transform = 'none'; state.activeAppId = null; }, 350);
+      } else {
+        viewport.classList.remove('visible'); state.activeAppId = null;
+      }
+    }
+
+    function setFullscreenMode(enabled) {
+      state.fullscreenMode = Boolean(enabled);
+      document.body.classList.toggle('fullscreen-os', state.fullscreenMode);
+      document.getElementById('exitFullscreenBtn').classList.toggle('hidden', !state.fullscreenMode);
+      if (state.activeAppId === 'settings') renderAppContent('settings');
+    }
+
+    function setBezelColor(hex) {
+      state.bezelColor = hex;
+      document.documentElement.style.setProperty('--bezel-color', hex);
+      persistState();
+    }
+
+    function applyWallpaper(idx) {
+      state.wallpaperIndex = idx;
+      const wp = WALLPAPERS[idx] || WALLPAPERS[0];
+      const bg = state.customMobileWallpaper ? `url("${state.customMobileWallpaper}")` : wp.bg;
+      const homeBg = state.customMobileWallpaper ? `url("${state.customMobileWallpaper}")` : wp.homeBg;
+      document.getElementById('lsBg').style.background = bg;
+      document.getElementById('homeScreen').style.background = homeBg;
+      persistState();
+    }
+
+    function updateLockClockStyle(sizeVal, depthEnabled) {
+      state.clockSize = Number(sizeVal);
+      state.depthEnabled = Boolean(depthEnabled);
+      document.getElementById('lsClock').style.fontSize = `${state.clockSize}px`;
+      document.getElementById('lsDepthSvg').classList.toggle('active', state.depthEnabled);
+    }
+
+    function activateBreakerFromApp() {
+      run3sLogsAndReboot(() => {
+        const breakerPkg = state.packages.find(p => p.id === 'breaker');
+        if (breakerPkg) breakerPkg.installed = true;
+        state.breakerReady = true;
+        state.sideloaderLog.push('[+] sideloader готов после перезагрузки.');
+        persistState();
+        renderHomeGrids();
+      });
+    }
+
+    function downloadAndInstallPackage(index) {
+      const pkg = state.packages[index];
+      if (!pkg) return;
+
+      if (pkg.installed) {
+        pkg.installed = false;
+        if (pkg.id === 'breaker') {
+          state.breakerReady = false;
+          const sl = state.packages.find(p => p.id === 'sideloader');
+          if (sl) sl.installed = false;
+        }
+        persistState();
+        renderHomeGrids();
+        renderAppContent('pkghub');
+        return;
+      }
+
+      if (pkg.requiresBreaker && !state.breakerReady) {
+        state.sideloaderLog.push('[!] Сначала активируйте nubl-breaker.');
+        renderAppContent('pkghub');
+        return;
+      }
+
+      if (pkg.id === 'breaker') {
+        openApp('breaker');
+        return;
+      }
+
+      pkg.installed = true;
+      persistState();
+      renderHomeGrids();
+      renderAppContent('pkghub');
+    }
+
+    function openSettingsSub(sub) {
+      state.settingsSubpage = sub;
+      renderAppContent('settings');
+    }
+
+    function renderAppContent(appId) {
+      const titleEl = document.getElementById('appTitle');
+      const bodyEl = document.getElementById('appBody');
+      if (!titleEl || !bodyEl) return;
+
+      if (appId === 'phone') {
+        titleEl.textContent = 'Телефон';
+        bodyEl.innerHTML = `
+          <div class="ios-card p-5 text-center space-y-4">
+            <div class="text-2xl font-bold font-mono min-h-[36px] tracking-wider">${state.dialNumber || '—'}</div>
+            <div class="grid grid-cols-3 gap-3 max-w-[240px] mx-auto">
+              ${['1','2','3','4','5','6','7','8','9','*','0','#'].map(d => `<button onclick="state.dialNumber += '${d}'; renderAppContent('phone');" class="h-12 rounded-full bg-white/10 text-lg font-semibold cursor-pointer">${d}</button>`).join('')}
+            </div>
+            <div class="flex justify-center gap-4 pt-2">
+              <button onclick="state.dialNumber = state.dialNumber.slice(0, -1); renderAppContent('phone');" class="px-4 py-2 rounded-full bg-white/15 text-xs font-semibold cursor-pointer">⌫</button>
+              <button onclick="state.dialNumber = ''; renderAppContent('phone');" class="px-6 py-2 rounded-full bg-[#34c759] text-white text-sm font-semibold cursor-pointer">✆ Вызов</button>
+            </div>
+          </div>`;
+        return;
+      }
+
+      if (appId === 'music') {
+        titleEl.textContent = 'Музыка';
+        const cur = state.tracks[state.currentTrackIndex];
+        const pct = state.trackDuration > 0 ? Math.floor((state.trackProgress / state.trackDuration) * 100) : 0;
+        bodyEl.innerHTML = `
+          <div class="ios-card p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <div><div class="text-sm font-bold">${cur ? cur.name : 'Аудио не выбрано'}</div><div class="text-xs text-[var(--text-secondary)]">${cur ? cur.fileName : 'Импортируйте треки с устройства'}</div></div>
+              <label class="px-3 py-1.5 rounded-xl bg-[#ff2d55] text-white text-xs font-semibold cursor-pointer">+ Файл<input type="file" accept="audio/*" multiple class="hidden" onchange="importLocalAudio(this.files)" /></label>
+            </div>
+            <div class="space-y-1">
+              <input id="musicSeekBar" type="range" min="0" max="100" value="${pct}" oninput="seekTrack(this.value)" class="w-full" />
+              <div class="flex justify-between text-[11px] font-mono text-[var(--text-secondary)]"><span id="musicCurTime">${formatSeconds(state.trackProgress)}</span><span id="musicDurTime">${formatSeconds(state.trackDuration)}</span></div>
+            </div>
+            <div class="flex items-center justify-center gap-4 pt-1">
+              <button onclick="prevTrack()" class="px-3 py-2 rounded-xl bg-white/10 text-sm cursor-pointer">⏮</button>
+              <button onclick="togglePlayPause()" class="px-5 py-2 rounded-xl bg-[#ff2d55] text-white text-sm font-semibold cursor-pointer">${state.isPlaying ? '⏸ Пауза' : '▶ Играть'}</button>
+              <button onclick="nextTrack()" class="px-3 py-2 rounded-xl bg-white/10 text-sm cursor-pointer">⏭</button>
+            </div>
+          </div>
+          <div class="ios-group-title">Библиотека (${state.tracks.length})</div>
+          <div class="ios-card">
+            ${state.tracks.length === 0 ? `<div class="p-4 text-xs text-[var(--text-secondary)]">Список пуст. Нажмите «+ Файл».</div>` :
+              state.tracks.map((t, idx) => `<div onclick="playTrack(${idx})" class="ios-row cursor-pointer"><div class="min-w-0"><div class="text-xs font-semibold truncate ${idx === state.currentTrackIndex ? 'text-[#ff2d55]' : ''}">${t.name}</div><div class="text-[11px] text-[var(--text-secondary)]">${t.type}</div></div><span class="text-xs">${idx === state.currentTrackIndex && state.isPlaying ? '♫' : '▶'}</span></div>`).join('')}
+          </div>`;
+        return;
+      }
+
+      if (appId === 'term') {
+        titleEl.textContent = 'nubl-sh';
+        bodyEl.innerHTML = `
+          <div class="rounded-2xl bg-[#111215] text-green-400 font-mono text-[11px] p-3.5 space-y-1.5 min-h-[260px]">
+            ${state.termHistory.map((line) => `<div>${line}</div>`).join('')}
+          </div>
+          <form onsubmit="event.preventDefault(); const inp = document.getElementById('termInput'); runTermCommand(inp.value); inp.value='';" class="mt-3 flex gap-2">
+            <input id="termInput" type="text" placeholder="uname -a, neofetch, ls, free -h..." class="flex-1 px-3 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--separator)] text-xs font-mono text-white" />
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-[#007aff] text-white text-xs font-semibold cursor-pointer">↵</button>
+          </form>`;
+        return;
+      }
+
+      if (appId === 'breaker') {
+        titleEl.textContent = 'nubl-breaker';
+        bodyEl.innerHTML = `
+          <div class="ios-card p-4 space-y-4">
+            <div class="flex items-center gap-3">
+              <img src="${ICONS.breaker}" class="w-12 h-12 rounded-xl object-cover bg-white/10" alt="breaker" />
+              <div>
+                <div class="text-base font-bold">nubl-breaker</div>
+                <div class="text-xs text-[var(--text-secondary)]">${state.breakerReady ? 'Активен' : 'Не активирован'}</div>
+              </div>
+            </div>
+            <div class="text-xs text-neutral-300 leading-relaxed">
+              При активации в течение 3 секунд пойдут чёрные логи, после чего устройство перезагрузится.
+            </div>
+            <button onclick="activateBreakerFromApp()" class="w-full py-3 rounded-xl bg-white text-black text-xs font-semibold cursor-pointer">
+              Активировать
+            </button>
+          </div>`;
+        return;
+      }
+
+      if (appId === 'sideloader') {
+        titleEl.textContent = 'nubl sideloader';
+        bodyEl.innerHTML = `
+          <div class="ios-card p-3 mb-3 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <img src="${ICONS.sideloader}" class="w-9 h-9 rounded-lg object-cover" alt="sideloader" />
+              <div>
+                <div class="text-xs font-bold">nubl sideloader</div>
+                <div class="text-[10px] text-[var(--text-secondary)]">exec</div>
+              </div>
+            </div>
+            <div class="flex gap-1.5">
+              <button onclick="runSideloaderExec('id')" class="px-2 py-1 rounded bg-white/10 text-[10px] font-mono cursor-pointer">id</button>
+              <button onclick="runSideloaderExec('getprop')" class="px-2 py-1 rounded bg-white/10 text-[10px] font-mono cursor-pointer">getprop</button>
+              <button onclick="runSideloaderExec('dmesg')" class="px-2 py-1 rounded bg-white/10 text-[10px] font-mono cursor-pointer">dmesg</button>
+            </div>
+          </div>
+          <div class="rounded-2xl bg-[#0b0f14] border border-white/10 text-cyan-300 font-mono text-[11px] p-3.5 space-y-1.5 min-h-[240px]">
+            ${state.sideloaderLog.map((line) => `<div>${line}</div>`).join('')}
+          </div>
+          <form onsubmit="event.preventDefault(); const inp = document.getElementById('slInput'); runSideloaderExec(inp.value); inp.value='';" class="mt-3 flex gap-2">
+            <input id="slInput" type="text" placeholder="Команда для выполнения..." class="flex-1 px-3 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--separator)] text-xs font-mono text-white" />
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-[#0a84ff] text-white text-xs font-semibold cursor-pointer">Exec</button>
+          </form>`;
+        return;
+      }
+
+      if (appId === 'pkghub') {
+        titleEl.textContent = 'Pkg Hub';
+        bodyEl.innerHTML = `
+          <div class="ios-card p-3.5 mb-3 text-xs text-[var(--text-secondary)] leading-relaxed">
+            Активируйте <span class="text-white font-semibold">nubl-breaker</span>, чтобы открыть <span class="text-white font-semibold">nubl sideloader</span>.
+          </div>
+          <div class="ios-card">
+            ${state.packages.map((pkg, idx) => {
+              const locked = pkg.requiresBreaker && !state.breakerReady && !pkg.installed;
+              return `
+                <div class="ios-row items-start">
+                  <div class="flex items-start gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-xl flex items-center justify-center overflow-hidden shrink-0" style="background:${pkg.color};">
+                      ${renderIconContent(pkg)}
+                    </div>
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold">${pkg.name}</div>
+                      <div class="text-[10px] text-[var(--text-secondary)]">${pkg.pkgFile} • ${pkg.layer}</div>
+                      <div class="text-[11px] text-neutral-400 mt-0.5">${pkg.desc}</div>
+                    </div>
+                  </div>
+                  <button onclick="downloadAndInstallPackage(${idx})" ${locked ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 cursor-pointer ${
+                    pkg.installed
+                      ? 'bg-white/15 text-white'
+                      : locked
+                        ? 'bg-white/5 text-neutral-500 cursor-not-allowed'
+                        : pkg.id === 'breaker'
+                          ? 'bg-white text-black'
+                          : 'bg-[#34c759] text-white'
+                  }">
+                    ${pkg.installed ? 'Удалить' : locked ? 'Недоступно' : pkg.id === 'breaker' ? 'Открыть' : 'Скачать'}
+                  </button>
+                </div>`;
+            }).join('')}
+          </div>`;
+        return;
+      }
+
+      if (appId === 'kernel') {
+        titleEl.textContent = 'Ядро nubl';
+        bodyEl.innerHTML = `
+          <div class="ios-card">
+            <div class="ios-row"><span class="text-xs">Версия ядра</span><span class="text-xs font-mono">4.9.337-nubl-arm64</span></div>
+            <div class="ios-row"><span class="text-xs">Binder</span><span class="text-xs text-green-500">Активен</span></div>
+            <div class="ios-row"><span class="text-xs">Композитор</span><span class="text-xs">Wayland Spring FLIP</span></div>
+          </div>`;
+        return;
+      }
+
+      if (appId.startsWith('pkg_')) {
+        const pkg = state.packages.find(p => p.appId === appId);
+        titleEl.textContent = pkg ? pkg.name : 'Приложение';
+        bodyEl.innerHTML = `
+          <div class="ios-card p-5 text-center space-y-2">
+            <div class="text-lg font-bold">${pkg ? pkg.name : appId}</div>
+            <div class="text-xs text-[var(--text-secondary)]">Установлено через Pkg Hub.</div>
+          </div>`;
+        return;
+      }
+
+      if (state.settingsSubpage === 'about') {
+        titleEl.textContent = 'О системе';
+        bodyEl.innerHTML = `
+          <div class="about-hero">
+            <div class="text-3xl font-bold tracking-tight">nubl OS</div>
+            <div class="text-sm opacity-85 mt-1">Кастомная прошивка для мобильных устройств</div>
+            <div class="text-[11px] opacity-70 mt-2">Сборка 1.0.0.NUBL.D20</div>
+          </div>
+
+          <div class="dark-bg-wrap">
+            <div class="about-pill-row" onclick="openSettingsSub('device')">
+              <span class="text-sm">Характеристики</span>
+              <span class="text-sm opacity-85">›</span>
+            </div>
+            <div class="about-pill-row">
+              <span class="text-sm">Версия ядра</span>
+              <span class="text-xs font-mono opacity-85">4.9.337-nubl-arm64</span>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (state.settingsSubpage === 'device') {
+        titleEl.textContent = 'Характеристики';
+        bodyEl.innerHTML = `
+          <div class="ios-group-title">Устройство</div>
+          <div class="mi-card">
+            <div class="mi-row"><span class="mi-row-label">Модель</span><span class="mi-row-right">OnePlus 6 (A6003)</span></div>
+            <div class="mi-row"><span class="mi-row-label">Процессор</span><span class="mi-row-right">Snapdragon 845 (8 ядер)</span></div>
+            <div class="mi-row"><span class="mi-row-label">Графика</span><span class="mi-row-right">Adreno 630</span></div>
+            <div class="mi-row"><span class="mi-row-label">Память</span><span class="mi-row-right">8 ГБ LPDDR4X / 128 ГБ UFS</span></div>
+            <div class="mi-row"><span class="mi-row-label">Дисплей</span><span class="mi-row-right">6.28" Optic AMOLED (шлейф снизу)</span></div>
+            <div class="mi-row"><span class="mi-row-label">Аккумулятор</span><span class="mi-row-right">3300 мА·ч</span></div>
+          </div>
+          <div class="ios-group-title">Прошивка nubl OS</div>
+          <div class="mi-card">
+            <div class="mi-row"><span class="mi-row-label">Сборка</span><span class="mi-row-right">1.0.0.NUBL.D20</span></div>
+            <div class="mi-row"><span class="mi-row-label">Ядро</span><span class="mi-row-right">4.9.337-nubl-arm64</span></div>
+            <div class="mi-row"><span class="mi-row-label">Аудиостек</span><span class="mi-row-right">PipeWire</span></div>
+            <div class="mi-row"><span class="mi-row-label">Совместимость APK</span><span class="mi-row-right">Waydroid</span></div>
+          </div>`;
+        return;
+      }
+
+      if (state.settingsSubpage === 'wifi') {
+        titleEl.textContent = 'WLAN';
+        bodyEl.innerHTML = `
+          <div class="mi-card">
+            <div class="mi-row" onclick="toggleWifi()">
+              <span class="mi-row-label">ᯤ Wi-Fi</span>
+              <label class="ios-switch" onclick="event.stopPropagation()">
+                <input type="checkbox" ${state.wifiEnabled ? 'checked' : ''} onchange="toggleWifi()" />
+                <span class="ios-slider"></span>
+              </label>
+            </div>
+          </div>
+          <div class="ios-group-title">Доступные сети</div>
+          <div class="mi-card">
+            ${state.wifiNetworks.map(net => `
+              <div class="mi-row" onclick="connectWifi('${net.ssid}')">
+                <div>
+                  <div class="mi-row-label">ᯤ ${net.ssid}</div>
+                  <div class="text-xs text-[var(--text-secondary)]">${net.secured ? 'WPA3' : 'Открытая'} • ${net.signal}</div>
+                </div>
+                <span class="text-xs font-semibold text-[var(--accent)]">${state.wifiEnabled && state.connectedWifi === net.ssid ? 'Подключено' : ''}</span>
+              </div>`).join('')}
+          </div>`;
+        return;
+      }
+
+      if (state.settingsSubpage === 'bluetooth') {
+        titleEl.textContent = 'Bluetooth';
+        bodyEl.innerHTML = `
+          <div class="mi-card">
+            <div class="mi-row" onclick="toggleBluetooth()">
+              <span class="mi-row-label">ᛒ Bluetooth</span>
+              <label class="ios-switch" onclick="event.stopPropagation()">
+                <input type="checkbox" ${state.btEnabled ? 'checked' : ''} onchange="toggleBluetooth()" />
+                <span class="ios-slider"></span>
+              </label>
+            </div>
+          </div>
+          <div class="ios-group-title">Устройства</div>
+          <div class="mi-card">
+            ${state.btDevices.map((dev, idx) => `
+              <div class="mi-row" onclick="toggleBtDevice(${idx})">
+                <div>
+                  <div class="mi-row-label">ᛒ ${dev.name}</div>
+                  <div class="text-xs text-[var(--text-secondary)]">${dev.type}</div>
+                </div>
+                <span class="text-xs font-semibold text-[var(--accent)]">${state.btEnabled && dev.connected ? 'Подключено' : 'Подключить'}</span>
+              </div>`).join('')}
+          </div>`;
+        return;
+      }
+
+      if (state.settingsSubpage === 'personalisation') {
+        titleEl.textContent = 'Персонализация';
+        bodyEl.innerHTML = `
+          <div class="mi-card">
+            <div class="mi-row">
+              <span class="mi-row-label">Тема интерфейса</span>
+              <span class="text-xs text-[var(--text-secondary)]">Только тёмная</span>
+            </div>
+            <div class="mi-row">
+              <span class="mi-row-label">Цвет рамки</span>
+              <div class="flex gap-2">
+                <button onclick="setBezelColor('#4a4845')" class="w-5 h-5 rounded-full bg-[#4a4845] border border-white/20 cursor-pointer"></button>
+                <button onclick="setBezelColor('#1c1c1e')" class="w-5 h-5 rounded-full bg-[#1c1c1e] border border-white/20 cursor-pointer"></button>
+                <button onclick="setBezelColor('#d2cec7')" class="w-5 h-5 rounded-full bg-[#d2cec7] border border-white/20 cursor-pointer"></button>
+              </div>
+            </div>
+          </div>
+          <div class="ios-group-title">Обои и сетка (localStorage)</div>
+          <div class="mi-card">
+            <label class="mi-row">
+              <span class="mi-row-label">Обои мобильного режима</span>
+              <span class="text-xs text-[var(--accent)] font-semibold">Выбрать</span>
+              <input type="file" accept="image/*" class="hidden" onchange="setCustomWallpaper(this.files[0], 'mobile')" />
+            </label>
+            <label class="mi-row">
+              <span class="mi-row-label">Обои nubl desk (DE)</span>
+              <span class="text-xs text-[var(--accent)] font-semibold">Выбрать</span>
+              <input type="file" accept="image/*" class="hidden" onchange="setCustomWallpaper(this.files[0], 'desk')" />
+            </label>
+            <div class="mi-row" onclick="resetSavedLayout()">
+              <span class="mi-row-label text-red-400">Сбросить раскладку и обои</span>
+              <span class="mi-chevron">›</span>
+            </div>
+          </div>
+          <div class="mi-card">
+            <div class="mi-row" onclick="setFullscreenMode(!state.fullscreenMode)">
+              <span class="mi-row-label">Полноэкранный режим</span>
+              <label class="ios-switch" onclick="event.stopPropagation()">
+                <input type="checkbox" ${state.fullscreenMode ? 'checked' : ''} onchange="setFullscreenMode(this.checked)" />
+                <span class="ios-slider"></span>
+              </label>
+            </div>
+            <div class="mi-row" onclick="closeApp(); startBootSequence();">
+              <span class="mi-row-label text-[var(--accent)]">↻ Перезагрузить с логами ядра</span>
+              <span class="mi-chevron">›</span>
+            </div>
+          </div>`;
+        return;
+      }
+
+      titleEl.textContent = '';
+      bodyEl.innerHTML = `
+        <div class="mi-title">Настройки</div>
+        <div class="mi-search"><span>⌕</span><span>Поиск настроек</span></div>
+
+        <div class="mi-card">
+          <div class="mi-row" onclick="openSettingsSub('about')">
+            <div class="mi-row-left">
+              <div class="mi-icon" style="background:#3a4fb8;">◉</div>
+              <span class="mi-row-label">О nubl OS</span>
+            </div>
+            <span class="mi-chevron">›</span>
+          </div>
+          <div class="mi-row" onclick="openSettingsSub('device')">
+            <div class="mi-row-left">
+              <div class="mi-icon" style="background:#8e8e93;">▣</div>
+              <span class="mi-row-label">Характеристики</span>
+            </div>
+            <span class="mi-chevron">›</span>
+          </div>
+        </div>
+
+        <div class="mi-card">
+          <div class="mi-row" onclick="openSettingsSub('wifi')">
+            <div class="mi-row-left">
+              <div class="mi-icon" style="background:#007aff;">ᯤ</div>
+              <span class="mi-row-label">WLAN</span>
+            </div>
+            <div class="mi-row-right"><span>${state.wifiEnabled ? state.connectedWifi : 'Выкл'}</span><span class="mi-chevron">›</span></div>
+          </div>
+          <div class="mi-row" onclick="openSettingsSub('bluetooth')">
+            <div class="mi-row-left">
+              <div class="mi-icon" style="background:#0a84ff;">ᛒ</div>
+              <span class="mi-row-label">Bluetooth</span>
+            </div>
+            <div class="mi-row-right"><span>${state.btEnabled ? 'Вкл' : 'Выкл'}</span><span class="mi-chevron">›</span></div>
+          </div>
+          <div class="mi-row">
+            <div class="mi-row-left">
+              <div class="mi-icon" style="background:#34c759;">⇅</div>
+              <span class="mi-row-label">Мобильная сеть</span>
+            </div>
+            <span class="mi-chevron">›</span>
+          </div>
+          <div class="mi-row">
+            <div class="mi-row-left">
+              <div class="mi-icon" style="background:#5856d6;">◎</div>
+              <span class="mi-row-label">Взаимодействие</span>
+            </div>
+            <span class="mi-chevron">›</span>
+          </div>
+        </div>
+
+        <div class="mi-card">
+          <div class="mi-row" onclick="openSettingsSub('personalisation')">
+            <div class="mi-row-left">
+              <div class="mi-icon" style="background:#007aff;">◐</div>
+              <span class="mi-row-label">Персонализация</span>
+            </div>
+            <span class="mi-chevron">›</span>
+          </div>
+          <div class="mi-row" onclick="lockPhone(); setTimeout(openLockCustomizer, 450);">
+            <div class="mi-row-left">
+              <div class="mi-icon" style="background:#ff9500;">⌖</div>
+              <span class="mi-row-label">Экран блокировки</span>
+            </div>
+            <span class="mi-chevron">›</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateClocks() {
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      ['sbClock', 'lsClock', 'gnomeClock'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = timeStr;
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      restoreState();
+      setBezelColor(state.bezelColor);
+      updateLockClockStyle(state.clockSize, state.depthEnabled);
+      const sizeRange = document.getElementById('lsClockSizeRange');
+      const sizeVal = document.getElementById('lsClockSizeVal');
+      const depthToggle = document.getElementById('lsDepthToggle');
+      if (sizeRange) sizeRange.value = state.clockSize;
+      if (sizeVal) sizeVal.textContent = `${state.clockSize}px`;
+      if (depthToggle) depthToggle.checked = state.depthEnabled;
+
+      renderHomeGrids();
+      renderNotifications();
+      setHomePage(state.homePage);
+      applyWallpaper(state.wallpaperIndex);
+      applyDeskWallpaper();
+      setupLockScreenGestures();
+      setupDualShadeGestures();
+      updateStatusBadges();
+      updateClocks();
+      setInterval(updateClocks, 15000);
+      startBootSequence();
+    });
+  </script>
+</body>
+</html>
