@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>nubl OS — Mobile Simulator</title>
+  <title>nubl OS</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     :root {
@@ -16,7 +16,11 @@
       --accent: #0a84ff;
       --bezel-color: #4a4845;
       --bezel-highlight: rgba(255, 255, 255, 0.28);
+      --icon-size: 58px;
+      --icon-radius: 16px;
+      --ls-tint: 0.22;
       --spring-ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --close-ease: cubic-bezier(0.32, 0.72, 0, 1);
     }
 
     * {
@@ -88,6 +92,40 @@
     body.fullscreen-os .hw-btn, body.fullscreen-os .exit-fs-chip { display: none !important; }
     body.fullscreen-os .phone-screen { border-radius: 0; }
 
+    body.fullscreen-os .home-screen {
+      padding: 54px clamp(16px, 28vw, 420px) 24px;
+    }
+    body.fullscreen-os .widgets-grid {
+      grid-template-columns: repeat(2, minmax(0, 176px));
+      justify-content: center;
+      gap: 10px;
+    }
+    body.fullscreen-os .widget-card {
+      padding: 11px 12px;
+      border-radius: 20px;
+    }
+    body.fullscreen-os .widget-square {
+      aspect-ratio: auto;
+      min-height: 108px;
+      max-height: 136px;
+    }
+    body.fullscreen-os .op-clock-digits {
+      font-size: 40px;
+    }
+    body.desk-mode .widgets-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+    body.desk-mode .widget-square {
+      aspect-ratio: auto;
+      min-height: 78px;
+      max-height: 92px;
+      padding: 9px 10px;
+    }
+    body.desk-mode .op-clock-digits {
+      font-size: 30px;
+    }
+
     .exit-fs-chip {
       position: fixed; top: 14px; right: 14px; z-index: 200;
       background: rgba(28, 28, 30, 0.88); color: #ffffff;
@@ -122,18 +160,25 @@
     .vol-pill.show { opacity: 1; transform: translateX(0); }
     .vol-fill { width: 100%; height: 65%; background: #ffffff; border-radius: 999px; transition: height 0.15s ease; }
 
-    /* Top Dual-Zone Pull Area (iOS-like: left = notifications, right = control center) */
     .status-bar {
       position: absolute; top: 0; left: 0; right: 0; height: 44px; padding: 0 22px;
       display: grid; grid-template-columns: 1fr 1fr; align-items: center;
       font-size: 13px; font-weight: 600; z-index: 92; pointer-events: auto;
-      color: #ffffff;
-      transition: opacity 0.35s ease;
+      color: #ffffff; transition: opacity 0.35s ease;
     }
     .sb-zone-left { display: flex; align-items: center; justify-content: flex-start; height: 100%; cursor: grab; touch-action: none; }
-    .sb-zone-right { display: flex; align-items: center; justify-content: flex-end; gap: 8px; height: 100%; cursor: grab; touch-action: none; font-size: 12px; }
+    .sb-zone-right { display: flex; align-items: center; justify-content: flex-end; gap: 7px; height: 100%; cursor: grab; touch-action: none; font-size: 12px; }
 
-    /* Boot Layer */
+    .call-banner {
+      position: absolute; top: 46px; left: 12px; right: 12px; z-index: 105;
+      background: rgba(24, 24, 28, 0.96); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 22px; padding: 12px 14px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
+      transform: translateY(-160%); opacity: 0; pointer-events: none;
+      transition: transform 0.38s var(--spring-ease), opacity 0.24s ease;
+    }
+    .call-banner.open { transform: translateY(0); opacity: 1; pointer-events: auto; }
+
     .boot-layer {
       position: absolute; inset: 0; background: #000000; z-index: 120;
       display: flex; flex-direction: column; align-items: center; justify-content: space-between;
@@ -152,11 +197,10 @@
       text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9); overflow: hidden;
     }
 
-    /* Lock Screen + Moving AOD State */
     .lock-screen {
       position: absolute; inset: 0; z-index: 60; background: #000000; overflow: hidden;
       display: flex; flex-direction: column; align-items: center; justify-content: space-between;
-      padding: 68px 24px 36px; color: #ffffff;
+      padding: 64px 24px 36px; color: #ffffff;
       transition: transform 0.5s var(--spring-ease), opacity 0.35s ease; cursor: pointer;
     }
     .lock-screen.unlocked { transform: translateY(-100%); pointer-events: none; }
@@ -164,24 +208,32 @@
       position: absolute; inset: 0; background-size: cover; background-position: center; z-index: 1;
       transition: opacity 0.65s ease, filter 0.65s ease;
     }
+    .ls-tint-layer {
+      position: absolute; inset: 0; z-index: 1; pointer-events: none;
+      background: rgba(0, 0, 0, var(--ls-tint));
+      transition: background 0.25s ease, opacity 0.35s ease;
+    }
     .ls-layer-clock {
-      position: relative; z-index: 2; margin-top: 24px; text-align: center;
-      transform: translateY(0px);
+      position: relative; z-index: 2; width: 100%; margin-top: 18px;
+      text-align: center; transform: translateY(0px);
       transition: transform 0.75s var(--spring-ease), opacity 0.45s ease;
     }
+    .ls-layer-clock.align-left { text-align: left; }
     .ls-date {
-      font-size: 15px; font-weight: 500; color: rgba(255, 255, 255, 0.88); margin-bottom: 2px;
+      font-size: 15px; font-weight: 500; color: rgba(255, 255, 255, 0.88); margin-bottom: 4px;
       transition: opacity 0.45s ease;
     }
     .ls-clock {
       font-weight: 700; line-height: 0.96; letter-spacing: -0.03em; color: #ffffff;
       transition: font-size 0.2s ease, opacity 0.55s ease, transform 0.75s var(--spring-ease);
     }
-    .ls-layer-depth {
-      position: absolute; inset: 0; z-index: 3; pointer-events: none; display: none;
-      transition: opacity 0.6s ease;
-    }
-    .ls-layer-depth.active { display: block; }
+    .ls-clock .first-digit-red { color: #ff3b30; }
+    .ls-font-display { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", sans-serif; }
+    .ls-font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; letter-spacing: -0.06em; }
+    .ls-font-condensed { font-family: "Arial Narrow", "Roboto Condensed", Impact, sans-serif; letter-spacing: 0.01em; }
+    .ls-font-serif { font-family: Georgia, "Times New Roman", serif; font-weight: 700; }
+    .ls-font-rounded { font-family: "Nunito", "Quicksand", "SF Pro Rounded", system-ui, sans-serif; font-weight: 800; }
+
     .ls-bottom {
       position: relative; z-index: 4; width: 100%; display: flex; flex-direction: column; align-items: center;
       transition: opacity 0.45s ease;
@@ -193,80 +245,160 @@
       display: flex; align-items: center; justify-content: center; font-size: 18px; cursor: pointer;
     }
 
-    /* AOD active on Lock Screen: bg & chrome fade out, clock shifts smoothly down */
     .phone-screen.aod-mode .status-bar { opacity: 0.22; }
     .phone-screen.aod-mode .lock-screen { background: #000000; }
-    .phone-screen.aod-mode .ls-layer-bg { opacity: 0; filter: brightness(0); }
-    .phone-screen.aod-mode .ls-layer-depth { opacity: 0; }
+    .phone-screen.aod-mode .ls-layer-bg,
+    .phone-screen.aod-mode .ls-tint-layer { opacity: 0; filter: brightness(0); }
     .phone-screen.aod-mode .ls-bottom { opacity: 0; pointer-events: none; }
     .phone-screen.aod-mode .ls-date { opacity: 0.55; }
     .phone-screen.aod-mode .ls-layer-clock { transform: translateY(155px); }
-    .phone-screen.aod-mode .ls-clock { opacity: 0.72; }
+    .phone-screen.aod-mode .ls-clock { opacity: 0.78; }
     .phone-screen.aod-mode .home-bar-zone { opacity: 0.15; }
 
-    .ls-customizer {
-      position: absolute; left: 12px; right: 12px; bottom: 20px; z-index: 65;
-      background: rgba(28, 28, 30, 0.94); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
-      border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 26px; padding: 16px; color: #ffffff;
-      display: none; flex-direction: column; gap: 12px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
-    }
-    .ls-customizer.open { display: flex; }
-
-    /* Home Screen */
     .home-screen {
       position: absolute; inset: 0; z-index: 30; background: #1c1c1e;
       background-size: cover; background-position: center;
       display: flex; flex-direction: column; justify-content: space-between;
-      padding: 58px 18px 26px; transition: transform 0.45s var(--spring-ease), filter 0.35s ease;
+      padding: 54px 16px 24px;
+      transition: transform 0.46s var(--spring-ease), filter 0.36s ease, opacity 0.35s ease;
     }
-    .home-screen.app-active { transform: scale(0.95); filter: brightness(0.82); }
-    .pages-viewport { width: 100%; overflow: hidden; flex: 1; }
-    .pages-slider { display: flex; width: 200%; height: 100%; transition: transform 0.42s var(--spring-ease); }
-    .home-page { width: 50%; flex-shrink: 0; display: flex; flex-direction: column; gap: 16px; padding-top: 6px; }
+    .home-screen.app-active { transform: scale(0.94); filter: brightness(0.76); }
+    .home-screen.edit-mode .pages-viewport { transform: scale(0.94); transform-origin: top center; }
+    .home-screen.edit-mode .app-tile { animation: jiggle 0.28s infinite alternate ease-in-out; }
+    .home-screen.edit-mode .widget-card { outline: 1px dashed rgba(255, 255, 255, 0.45); }
+
+    @keyframes jiggle {
+      from { transform: rotate(-1.2deg); }
+      to { transform: rotate(1.2deg); }
+    }
+
+    .pages-viewport {
+      width: 100%; overflow: hidden; flex: 1;
+      perspective: 960px; touch-action: pan-y; cursor: grab;
+      transition: transform 0.32s var(--spring-ease);
+    }
+    .pages-viewport.dragging { cursor: grabbing; }
+    .pages-slider { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+    .home-page {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      display: flex; flex-direction: column; gap: 14px; padding-top: 6px;
+      backface-visibility: hidden; will-change: transform, opacity;
+    }
+
+    .widgets-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      min-height: 10px;
+      border-radius: 20px;
+      padding: 2px;
+      transition: background 0.15s ease, outline 0.15s ease;
+    }
+    .widgets-grid.drag-target {
+      background: rgba(10, 132, 255, 0.16);
+      outline: 1px dashed rgba(255, 255, 255, 0.45);
+    }
+    .widget-card {
+      border-radius: 24px; padding: 14px;
+      background: rgba(20, 22, 28, 0.58);
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #ffffff; cursor: grab; touch-action: none;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .widget-card:active { transform: scale(0.97); }
+    .widget-card.drag-source { opacity: 0.25; }
+    .widget-square {
+      aspect-ratio: 1 / 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .widget-clock-bare {
+      grid-column: span 2;
+      background: transparent !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      border: none !important;
+      padding: 4px 6px !important;
+      border-radius: 0 !important;
+    }
+    .op-clock-digits {
+      font-size: 56px; font-weight: 800; line-height: 0.95; letter-spacing: -0.04em;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.45);
+    }
+    .op-clock-digits .op-red { color: #ff3b30; }
+
     .app-grid {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px 12px;
-      justify-items: center; align-content: start; min-height: 360px; padding: 4px;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 10px;
+      justify-items: center; align-content: start; min-height: 150px; padding: 4px;
       border-radius: 20px; transition: background 0.15s ease, outline 0.15s ease;
     }
     .app-grid.drag-target { background: rgba(255, 255, 255, 0.08); outline: 1px dashed rgba(255, 255, 255, 0.35); }
     .app-tile {
       display: flex; flex-direction: column; align-items: center; gap: 5px;
-      cursor: grab; touch-action: none; position: relative;
+      cursor: pointer; touch-action: manipulation; position: relative;
       transition: transform 0.14s var(--spring-ease), opacity 0.14s ease;
     }
     .app-tile.drag-source { opacity: 0.25; }
     .app-tile.drag-over .app-icon-box { outline: 2px solid #0a84ff; transform: scale(1.06); }
     .app-icon-box {
-      width: 58px; height: 58px; border-radius: 15px; display: flex; align-items: center; justify-content: center;
+      width: var(--icon-size); height: var(--icon-size);
+      border-radius: var(--icon-radius);
+      display: flex; align-items: center; justify-content: center;
       font-size: 24px; font-weight: 600; color: #ffffff; overflow: hidden;
-      transition: transform 0.16s var(--spring-ease), outline 0.12s ease;
+      pointer-events: auto;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      transition: transform 0.16s var(--spring-ease), outline 0.12s ease, border-radius 0.2s ease;
     }
     .app-tile:active .app-icon-box { transform: scale(0.92); }
     .app-icon-box img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+    .app-icon-box svg { width: 54%; height: 54%; pointer-events: none; }
     .app-label {
       font-size: 11px; font-weight: 500; color: #ffffff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
       max-width: 74px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center;
+      pointer-events: none;
     }
 
     .liquid-dock {
       width: 100%; background: rgba(255, 255, 255, 0.22);
       backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%);
-      border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 28px; padding: 11px 12px;
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; justify-items: center; margin-bottom: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 28px; padding: 10px 12px;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; justify-items: center; margin-bottom: 10px;
       transition: background 0.15s ease, outline 0.15s ease;
     }
     .liquid-dock.drag-target { background: rgba(10, 132, 255, 0.24); outline: 1px dashed rgba(255, 255, 255, 0.6); }
     .liquid-dock .app-label { display: none; }
 
+    .edit-sheet {
+      position: absolute; left: 12px; right: 12px; bottom: 26px; z-index: 85;
+      background: rgba(22, 22, 26, 0.94);
+      backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 26px; padding: 14px;
+      color: #ffffff;
+      transform: translateY(120%); opacity: 0; pointer-events: none;
+      transition: transform 0.34s var(--spring-ease), opacity 0.2s ease;
+    }
+    .edit-sheet.open { transform: translateY(0); opacity: 1; pointer-events: auto; }
+
     .drag-ghost {
       position: fixed; z-index: 999; pointer-events: none;
-      width: 66px; display: flex; flex-direction: column; align-items: center; gap: 4px;
-      transform: translate(-50%, -50%) scale(1.14);
+      transform: translate(-50%, -50%) scale(1.1);
       filter: drop-shadow(0 14px 24px rgba(0, 0, 0, 0.55));
     }
-    .drag-ghost .app-icon-box { width: 60px; height: 60px; }
 
-    /* GNOME-like DE */
+    .icon-stretch-layer {
+      position: absolute; z-index: 75; pointer-events: none;
+      display: none; align-items: center; justify-content: center;
+      overflow: hidden; will-change: left, top, width, height, border-radius, opacity;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .icon-stretch-layer.active { display: flex; }
+    .icon-stretch-layer img { width: 34%; max-width: 128px; height: auto; object-fit: contain; border-radius: 26px; }
+    .icon-stretch-layer svg { width: 92px; height: 92px; }
+
     .gnome-desk {
       position: absolute; inset: 0; z-index: 45;
       background: linear-gradient(135deg, #241f31 0%, #1c71d8 52%, #2ec27e 100%);
@@ -295,6 +427,7 @@
     }
     .gnome-dock-item:hover { transform: scale(1.12) translateY(-2px); }
     .gnome-dock-item img { width: 100%; height: 100%; object-fit: cover; }
+    .gnome-dock-item svg { width: 56%; height: 56%; }
     .gnome-shortcut {
       width: 76px; display: flex; flex-direction: column; align-items: center; gap: 6px;
       padding: 8px 4px; border-radius: 12px; cursor: pointer; transition: background 0.15s ease;
@@ -305,26 +438,24 @@
       font-size: 20px; font-weight: 600; overflow: hidden; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
     }
     .gnome-shortcut-icon img { width: 100%; height: 100%; object-fit: cover; }
+    .gnome-shortcut-icon svg { width: 56%; height: 56%; }
     .gnome-shortcut-label { font-size: 11px; font-weight: 500; text-align: center; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); }
 
-    /* Full-Screen App Viewport */
     .app-viewport {
-      position: absolute; z-index: 55; background: var(--bg-canvas); color: var(--text-primary);
-      display: none; flex-direction: column; overflow: hidden; will-change: transform, border-radius;
+      position: absolute; inset: 0; z-index: 55; background: var(--bg-canvas); color: var(--text-primary);
+      display: none; flex-direction: column; overflow: hidden; opacity: 0;
+      transform: scale(0.96);
+      transition: opacity 0.26s ease, transform 0.38s var(--spring-ease);
     }
-    .app-viewport.visible { display: flex; }
+    .app-viewport.visible { display: flex; opacity: 1; transform: scale(1); }
+    .app-viewport.closing { opacity: 0; transform: scale(0.92); transition: opacity 0.22s ease, transform 0.32s var(--close-ease); }
     .app-header {
       padding: 46px 18px 10px; background: var(--bg-canvas);
       display: flex; align-items: center; justify-content: space-between;
     }
-    .app-scroll { flex: 1; overflow-y: auto; padding: 6px 16px 64px; }
+    .app-scroll { flex: 1; overflow-y: auto; padding: 6px 16px 64px; display: flex; flex-direction: column; }
 
-    /* HyperOS-like Settings */
     .mi-title { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; margin: 2px 4px 14px; color: var(--text-primary); }
-    .mi-search {
-      display: flex; align-items: center; gap: 8px; background: rgba(118, 118, 128, 0.22);
-      border-radius: 999px; padding: 10px 14px; font-size: 14px; color: var(--text-secondary); margin-bottom: 16px;
-    }
     .mi-card { background: var(--bg-elevated); border-radius: 18px; overflow: hidden; margin-bottom: 14px; }
     .mi-row {
       padding: 13px 16px; display: flex; align-items: center; justify-content: space-between;
@@ -338,41 +469,24 @@
       font-size: 16px; font-weight: 600; color: #ffffff; flex-shrink: 0; overflow: hidden;
     }
     .mi-icon img { width: 100%; height: 100%; object-fit: cover; }
+    .mi-icon svg { width: 62%; height: 62%; }
     .mi-row-label { font-size: 15px; font-weight: 500; color: var(--text-primary); }
     .mi-row-right { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-secondary); flex-shrink: 0; }
     .mi-chevron { font-size: 16px; color: #6e6e73; line-height: 1; }
 
-    /* About nubl OS Screen */
     .about-hero {
-      border-radius: 24px;
-      padding: 32px 20px 26px;
-      text-align: center;
-      color: #ffffff;
-      background: linear-gradient(160deg, #1b2a6b 0%, #2a194a 58%, #101427 100%);
-      margin-bottom: 14px;
+      border-radius: 24px; padding: 32px 20px 26px; text-align: center; color: #ffffff;
+      background: linear-gradient(160deg, #1b2a6b 0%, #2a194a 58%, #101427 100%); margin-bottom: 14px;
     }
     .about-pill-row {
-      background: rgba(255, 255, 255, 0.12);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 18px;
-      padding: 13px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      color: #ffffff;
-      margin-bottom: 9px;
-      cursor: pointer;
+      background: rgba(255, 255, 255, 0.12); backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 18px; padding: 13px 16px;
+      display: flex; align-items: center; justify-content: space-between; color: #ffffff; margin-bottom: 9px; cursor: pointer;
     }
-    .dark-bg-wrap {
-      background: linear-gradient(180deg, #101427 0%, #17122b 100%);
-      border-radius: 22px;
-      padding: 14px;
-      margin: 0 -2px 14px;
-    }
+    .dark-bg-wrap { background: linear-gradient(180deg, #101427 0%, #17122b 100%); border-radius: 22px; padding: 14px; margin: 0 -2px 14px; }
 
     .ios-group-title { font-size: 12px; font-weight: 600; text-transform: uppercase; color: var(--text-secondary); margin: 14px 4px 6px; }
-    .ios-card { background: var(--bg-elevated); border-radius: 14px; overflow: hidden; }
+    .ios-card { background: var(--bg-elevated); border-radius: 14px; overflow: hidden; margin-bottom: 12px; }
     .ios-row { padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--separator); }
     .ios-row:last-child { border-bottom: none; }
 
@@ -386,7 +500,13 @@
     .ios-switch input:checked + .ios-slider { background: #34c759; }
     .ios-switch input:checked + .ios-slider::before { transform: translateX(19px); }
 
-    /* iOS-style Independent Top Shades */
+    .chip-btn {
+      padding: 6px 10px; border-radius: 10px; font-size: 11px; font-weight: 600;
+      background: rgba(255, 255, 255, 0.08); color: #d4d4d8; border: 1px solid rgba(255, 255, 255, 0.1);
+      cursor: pointer;
+    }
+    .chip-btn.active { background: #0a84ff; color: #ffffff; border-color: #0a84ff; }
+
     .shade-panel {
       position: absolute; inset: 0; z-index: 88;
       background: rgba(14, 14, 18, 0.92); backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);
@@ -395,14 +515,8 @@
       transition: transform 0.36s var(--spring-ease), opacity 0.22s ease;
     }
     .shade-panel.open { transform: translateY(0); opacity: 1; pointer-events: auto; }
-    .shade-handle {
-      width: 44px; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.35);
-      margin: 0 auto; cursor: grab; touch-action: none;
-    }
-    .notif-card {
-      background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; gap: 3px;
-    }
+    .shade-handle { width: 44px; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.35); margin: 0 auto; cursor: grab; touch-action: none; }
+    .notif-card { background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; gap: 3px; }
     .cc-tile {
       border-radius: 20px; padding: 14px; background: rgba(255, 255, 255, 0.12);
       border: 1px solid rgba(255, 255, 255, 0.08); display: flex; flex-direction: column; justify-content: space-between;
@@ -412,7 +526,6 @@
     .cc-tile.active { background: #0a84ff; color: #ffffff; }
     .cc-tile.active-green { background: #34c759; color: #ffffff; }
 
-    /* Fast Black Log Overlay */
     .jb-overlay {
       position: absolute; inset: 0; z-index: 130;
       background: #000000; color: #d4d4d8;
@@ -438,31 +551,46 @@
 </head>
 <body>
   <button id="exitFullscreenBtn" class="exit-fs-chip hidden" onclick="setFullscreenMode(false)">
-    Выйти из полноэкранного режима
+    Окно
   </button>
 
   <div class="phone-stage">
     <div class="phone-frame" id="phoneFrame">
-      <button class="hw-btn hw-btn-action" title="Турбо-режим" onclick="toggleGameBoost()"></button>
-      <button class="hw-btn hw-btn-vol-up" title="Громкость +" onclick="adjustVolume(10)"></button>
-      <button class="hw-btn hw-btn-vol-down" title="Громкость -" onclick="adjustVolume(-10)"></button>
-      <button class="hw-btn hw-btn-power" title="Питание / AOD" onclick="togglePower()"></button>
+      <button class="hw-btn hw-btn-action" onclick="toggleGameBoost()"></button>
+      <button class="hw-btn hw-btn-vol-up" onclick="adjustVolume(10)"></button>
+      <button class="hw-btn hw-btn-vol-down" onclick="adjustVolume(-10)"></button>
+      <button class="hw-btn hw-btn-power" onclick="togglePower()"></button>
 
       <div class="phone-screen" id="phoneScreen">
-        <!-- iOS Dual-Zone Top Status Bar -->
         <div class="status-bar" id="statusBar">
-          <div class="sb-zone-left" id="sbLeftZone" title="Потяните вниз для уведомлений">
+          <div class="sb-zone-left" id="sbLeftZone">
             <span id="sbClock">09:41</span>
           </div>
-          <div class="sb-zone-right" id="sbRightZone" title="Потяните вниз для центра управления">
+          <div class="sb-zone-right" id="sbRightZone">
             <span id="sbBoost"></span>
             <span id="sbWifi">ᯤ</span>
             <span id="sbBt">ᛒ</span>
-            <span class="font-mono text-[11px]">100%</span>
+            <span id="sbBat" class="font-mono text-[11px]">100%</span>
           </div>
         </div>
 
-        <!-- Volume HUD -->
+        <div class="call-banner" id="callBanner">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-lg shrink-0">✆</div>
+              <div class="min-w-0">
+                <div class="text-[10px] uppercase tracking-wider text-emerald-400 font-semibold">Входящий вызов · Fake Call</div>
+                <div id="callBannerCaller" class="text-sm font-bold text-white truncate">Контакт</div>
+                <div id="callBannerNumber" class="text-[11px] text-neutral-300 font-mono truncate">+7 999 000-00-00</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="answerFakeCall()" class="px-2.5 py-1.5 rounded-full bg-emerald-500 text-black text-xs font-bold cursor-pointer">✓</button>
+              <button onclick="declineFakeCall()" class="px-2.5 py-1.5 rounded-full bg-rose-500 text-white text-xs font-bold cursor-pointer">✕</button>
+            </div>
+          </div>
+        </div>
+
         <div class="vol-pill" id="volPill">
           <div class="vol-fill" id="volFill"></div>
         </div>
@@ -470,15 +598,14 @@
         <!-- 1. BOOT LAYER -->
         <div class="boot-layer" id="bootLayer">
           <div class="w-full flex justify-between items-center text-[11px] font-mono text-neutral-400">
-            <span>nubl-boot • arm64</span>
+            <span>nubl-boot</span>
             <span id="bootPct">0%</span>
           </div>
           <div class="boot-center">
             <div class="boot-logo-wrap">
-              <img id="bootLogoImg" class="boot-logo-img hidden" alt="nubl logo" />
+              <img id="bootLogoImg" class="boot-logo-img hidden" alt="" />
               <div id="bootLogoFallback" class="flex flex-col items-center">
                 <div class="text-4xl font-extrabold tracking-tight text-white">nubl</div>
-                <div class="text-[11px] tracking-[0.22em] uppercase text-neutral-400 mt-1">— custom rom —</div>
               </div>
             </div>
             <div class="dmesg-overlay" id="dmesgBox"></div>
@@ -490,50 +617,18 @@
           </div>
         </div>
 
-        <!-- 2. LOCK SCREEN (also hosts moving AOD clock when aod-mode is active) -->
+        <!-- 2. LOCK SCREEN -->
         <div class="lock-screen" id="lockScreen">
           <div class="ls-layer-bg" id="lsBg"></div>
-          <div class="ls-layer-clock">
-            <div class="ls-date" id="lsDate">Воскресенье, 20 декабря</div>
-            <div class="ls-clock" id="lsClock" style="font-size: 74px;">09:41</div>
+          <div class="ls-tint-layer"></div>
+          <div class="ls-layer-clock" id="lsClockWrap">
+            <div class="ls-date" id="lsDate">21 декабря</div>
+            <div class="ls-clock ls-font-display" id="lsClock" style="font-size: 74px;">09:41</div>
           </div>
-          <svg class="ls-layer-depth active" id="lsDepthSvg" viewBox="0 0 390 844" preserveAspectRatio="none">
-            <path d="M0,455 Q95,385 195,425 T390,395 L390,844 L0,844 Z" fill="#111318" />
-          </svg>
           <div class="ls-bottom">
             <div class="ls-actions">
-              <button class="ls-circle-btn" onclick="event.stopPropagation(); openControlShade();" title="Управление">⋮</button>
+              <button class="ls-circle-btn" onclick="event.stopPropagation(); openControlShade();">⋮</button>
             </div>
-          </div>
-        </div>
-
-        <!-- Lock Screen Long-Press Customizer -->
-        <div class="ls-customizer" id="lsCustomizer" onclick="event.stopPropagation()">
-          <div class="flex items-center justify-between">
-            <span class="text-sm font-semibold">Экран блокировки</span>
-            <button onclick="closeLockCustomizer()" class="px-3 py-1 rounded-full bg-white text-black text-xs font-semibold cursor-pointer">Готово</button>
-          </div>
-          <div class="flex items-center justify-between text-xs">
-            <span>3D-глубина часов</span>
-            <label class="ios-switch">
-              <input id="lsDepthToggle" type="checkbox" checked onchange="updateLockClockStyle(state.clockSize, this.checked); persistState();" />
-              <span class="ios-slider"></span>
-            </label>
-          </div>
-          <div class="space-y-1">
-            <div class="flex justify-between text-xs">
-              <span>Размер часов</span>
-              <span id="lsClockSizeVal">74px</span>
-            </div>
-            <input id="lsClockSizeRange" type="range" min="54" max="96" value="74" class="w-full" oninput="updateLockClockStyle(this.value, state.depthEnabled); document.getElementById('lsClockSizeVal').textContent = this.value + 'px'; persistState();" />
-          </div>
-          <div class="flex gap-2">
-            <button onclick="applyWallpaper(0)" class="flex-1 py-1.5 rounded-xl bg-white/15 text-xs cursor-pointer">Slate</button>
-            <button onclick="applyWallpaper(1)" class="flex-1 py-1.5 rounded-xl bg-white/15 text-xs cursor-pointer">Alpine</button>
-            <label class="flex-1 py-1.5 rounded-xl bg-[#0a84ff] text-xs text-center font-semibold cursor-pointer">
-              Файл
-              <input type="file" accept="image/*" class="hidden" onchange="setCustomWallpaper(this.files[0], 'mobile')" />
-            </label>
           </div>
         </div>
 
@@ -541,25 +636,75 @@
         <div class="home-screen" id="homeScreen">
           <div class="pages-viewport" id="pagesViewport">
             <div class="pages-slider" id="pagesSlider">
-              <div class="home-page"><div class="app-grid" id="homeGridPage1" data-page="1"></div></div>
-              <div class="home-page"><div class="app-grid" id="homeGridPage2" data-page="2"></div></div>
+              <div class="home-page" id="homePage0">
+                <div class="widgets-grid" id="widgetsPage0" data-widget-page="0"></div>
+                <div class="app-grid" id="homeGridPage1" data-page="1"></div>
+              </div>
+              <div class="home-page" id="homePage1">
+                <div class="widgets-grid" id="widgetsPage1" data-widget-page="1"></div>
+                <div class="app-grid" id="homeGridPage2" data-page="2"></div>
+              </div>
             </div>
           </div>
           <div class="flex flex-col items-center gap-2">
             <div class="flex items-center gap-2">
-              <button id="pageDot0" onclick="setHomePage(0)" class="w-2 h-2 rounded-full bg-white cursor-pointer"></button>
-              <button id="pageDot1" onclick="setHomePage(1)" class="w-2 h-2 rounded-full bg-white/35 cursor-pointer"></button>
+              <button id="pageDot0" onclick="setHomePage(0, true)" class="w-2 h-2 rounded-full bg-white cursor-pointer"></button>
+              <button id="pageDot1" onclick="setHomePage(1, true)" class="w-2 h-2 rounded-full bg-white/35 cursor-pointer"></button>
             </div>
             <div class="liquid-dock" id="dockGrid" data-page="dock"></div>
+          </div>
+
+          <div class="edit-sheet" id="editSheet">
+            <div class="flex items-center justify-between mb-3">
+              <div class="text-sm font-bold">Кастомизация стола</div>
+              <button onclick="setHomeEditMode(false)" class="px-3 py-1 rounded-full bg-[#0a84ff] text-xs font-semibold cursor-pointer">Готово</button>
+            </div>
+            <div class="space-y-3 text-xs">
+              <div>
+                <div class="text-neutral-400 mb-1.5">Обои</div>
+                <div class="flex flex-wrap gap-1.5">
+                  <button onclick="state.customMobileWallpaper=null; applyWallpaper(0);" class="chip-btn">Slate</button>
+                  <button onclick="state.customMobileWallpaper=null; applyWallpaper(1);" class="chip-btn">Alpine</button>
+                  <label class="chip-btn">Свое фото<input type="file" accept="image/*" class="hidden" onchange="setCustomWallpaper(this.files[0], 'mobile')" /></label>
+                </div>
+              </div>
+              <div>
+                <div class="text-neutral-400 mb-1.5">Форма иконок</div>
+                <div class="flex flex-wrap gap-1.5">
+                  <button onclick="setIconShape('squircle')" class="chip-btn" data-shape-btn="squircle">Squircle</button>
+                  <button onclick="setIconShape('rounded')" class="chip-btn" data-shape-btn="rounded">Мягкий</button>
+                  <button onclick="setIconShape('circle')" class="chip-btn" data-shape-btn="circle">Круг</button>
+                  <button onclick="setIconShape('soft')" class="chip-btn" data-shape-btn="soft">Квадрат</button>
+                </div>
+              </div>
+              <div>
+                <div class="text-neutral-400 mb-1.5">Перелистывание</div>
+                <div class="flex flex-wrap gap-1.5">
+                  <button onclick="setPageEffect('slide')" class="chip-btn" data-effect-btn="slide">Сдвиг</button>
+                  <button onclick="setPageEffect('cube')" class="chip-btn" data-effect-btn="cube">Куб</button>
+                  <button onclick="setPageEffect('fade')" class="chip-btn" data-effect-btn="fade">Fade</button>
+                  <button onclick="setPageEffect('stack')" class="chip-btn" data-effect-btn="stack">Стек</button>
+                  <button onclick="setPageEffect('zoom')" class="chip-btn" data-effect-btn="zoom">Зум</button>
+                </div>
+              </div>
+              <div class="space-y-1">
+                <div class="flex justify-between"><span class="text-neutral-400">Размер иконок</span><span id="editIconSizeVal">58px</span></div>
+                <input id="editIconSizeRange" type="range" min="48" max="68" value="58" oninput="state.iconSize=Number(this.value); persistState(); applyDesktopStyle(); document.getElementById('editIconSizeVal').textContent=this.value+'px';" class="w-full" />
+              </div>
+              <div class="flex justify-between gap-2 pt-1">
+                <button onclick="setHomeEditMode(false); openApp('look');" class="chip-btn flex-1">Все настройки</button>
+                <button onclick="resetSavedLayout()" class="chip-btn text-red-400">Сброс</button>
+              </div>
+            </div>
           </div>
         </div>
 
         <!-- 3b. GNOME-like DE -->
         <div class="gnome-desk" id="gnomeDesk">
           <div class="gnome-topbar">
-            <span>Обзор</span>
+            <span>nubl desk</span>
             <span id="gnomeClock">09:41</span>
-            <span>ᯤ ᛒ 100%</span>
+            <span id="gnomeBat">ᯤ ᛒ 100%</span>
           </div>
           <div class="gnome-workspace">
             <div class="gnome-desktop-icons" id="gnomeDesktopIcons"></div>
@@ -567,19 +712,19 @@
           </div>
         </div>
 
+        <div class="icon-stretch-layer" id="iconStretchLayer"></div>
+
         <!-- 4. FULL-SCREEN APP VIEWPORT -->
         <div class="app-viewport" id="appViewport">
           <div class="app-header">
-            <button id="appBackBtn" onclick="onAppBack()" class="text-sm font-medium text-[var(--accent)] cursor-pointer">
-              ‹ Назад
-            </button>
-            <span id="appTitle" class="text-sm font-semibold"></span>
+            <button id="appBackBtn" onclick="onAppBack()" class="text-sm font-medium text-[var(--accent)] cursor-pointer">‹ Назад</button>
+            <span id="appTitle" class="text-sm font-semibold truncate max-w-[200px]"></span>
             <span class="w-12"></span>
           </div>
           <div class="app-scroll" id="appBody"></div>
         </div>
 
-        <!-- 5a. TOP NOTIFICATIONS SHADE (left pull) -->
+        <!-- 5a. TOP NOTIFICATIONS SHADE -->
         <div class="shade-panel" id="notifShade">
           <div class="space-y-3 flex-1 overflow-y-auto">
             <div class="text-center text-xs font-semibold text-neutral-300">Уведомления</div>
@@ -588,7 +733,7 @@
           <div class="pt-3" data-shade-handle="notif"><div class="shade-handle"></div></div>
         </div>
 
-        <!-- 5b. TOP CONTROL CENTER SHADE (right pull) -->
+        <!-- 5b. TOP CONTROL CENTER SHADE -->
         <div class="shade-panel" id="ctrlShade">
           <div class="space-y-3">
             <div class="grid grid-cols-2 gap-2.5">
@@ -599,7 +744,6 @@
                   <div class="text-[11px] opacity-80" id="ccWifiSub">nublnet</div>
                 </div>
               </div>
-
               <div class="cc-tile active" id="ccBtTile" onclick="toggleBluetooth(); refreshCC();">
                 <div class="text-lg">ᛒ</div>
                 <div>
@@ -607,29 +751,25 @@
                   <div class="text-[11px] opacity-80" id="ccBtSub">Вкл</div>
                 </div>
               </div>
-
               <div class="cc-tile" id="ccBoostTile" onclick="toggleGameBoost(); refreshCC();">
                 <div class="text-lg">⚡</div>
                 <div>
-                  <div class="text-sm font-semibold">Турбо-режим</div>
+                  <div class="text-sm font-semibold">Турбо</div>
                   <div class="text-[11px] opacity-80" id="ccBoostSub">Выкл</div>
                 </div>
               </div>
-
               <div class="cc-tile" onclick="togglePower()">
                 <div class="text-lg">⏻</div>
-                <div class="text-sm font-semibold">AOD / Экран</div>
+                <div class="text-sm font-semibold">AOD</div>
               </div>
-
               <div class="cc-tile col-span-2" onclick="closeShades(); enterDeskMode();">
                 <div class="text-lg">▣</div>
                 <div class="text-sm font-semibold">nubl desk</div>
               </div>
             </div>
-
             <div class="rounded-2xl bg-white/10 p-3.5 space-y-2">
               <div class="flex justify-between text-xs">
-                <span>Громкость PipeWire</span>
+                <span>Громкость</span>
                 <span id="ccVolLabel">65%</span>
               </div>
               <input id="ccVolRange" type="range" min="0" max="100" value="65" oninput="adjustVolume(this.value - state.volume); refreshCC();" class="w-full" />
@@ -638,7 +778,6 @@
           <div class="pt-3" data-shade-handle="ctrl"><div class="shade-handle"></div></div>
         </div>
 
-        <!-- Fast Black Log Overlay (3s -> Reboot) -->
         <div class="jb-overlay" id="jbOverlay">
           <div class="jb-log-stream" id="jbLogBox"></div>
         </div>
@@ -651,32 +790,47 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'nubl_os_state_v1';
+    const STORAGE_KEY = 'nubl_os_state_v9';
     const BOOT_LOGO_URL = "";
 
     const ICONS = {
       phone: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQG9yXknEv4EMdN0a1m5C_HYOe-eRgrM1emR08OsYCFyQ&s=10",
       settings: "https://play-lh.googleusercontent.com/YRc6q8nC7Az4IqWrqWAHPjmD3U0qQRwFf8YPS9SaBOeJp69LCYjZvf3P4PoiU6ofT4sIty1g_hsMoFGtJ0r-Nu4",
       music: "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Youtube_Music_icon.svg/3840px-Youtube_Music_icon.svg.png?utm_source=ru.wikipedia.org&utm_campaign=index&utm_content=thumbnail",
-      pkghub: "https://pbs.twimg.com/profile_images/1534841519798108162/-v0MwZmi_400x400.png",
       sideloader: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ6drGuvDgaoNPNPJALPiEp1I8M1GX-0EtsnsMPsMV5Kse_ZnafwrOtnz4&s=101",
-      breaker: "https://upload.wikimedia.org/wikipedia/commons/7/71/Tux_icon.svg?utm_source=de.wikipedia.org&utm_campaign=index&utm_content=original"
+      breaker: "https://upload.wikimedia.org/wikipedia/commons/7/71/Tux_icon.svg?utm_source=de.wikipedia.org&utm_campaign=index&utm_content=original",
+      camera: "https://img.icons8.com/color/1200/camera.jpg",
+      messages: "https://img.icons8.com/color/1200/chat.jpg",
+      fakecall: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQOOP0dgSOvGzwn8iyLcMhMdeF7mRLu2GvEEJ5Ssn5DcQ&s=10"
+    };
+
+    const SVG_ICONS = {
+      pkghub: `<svg viewBox="0 0 24 24" fill="none" stroke="#dbeafe" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5"/><path d="M12 12v9"/><path d="M12 12L4 7.5"/></svg>`,
+      look: `<svg viewBox="0 0 24 24" fill="none" stroke="#e2e8f0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="12" cy="12" r="3.2"/><path d="M12 4v2.5M12 17.5V20M4 12h2.5M17.5 12H20"/></svg>`,
+      browser: `<svg viewBox="0 0 24 24" fill="none" stroke="#e0f2fe" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/></svg>`,
+      gallery: `<svg viewBox="0 0 24 24" fill="none" stroke="#fef3c7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5-6 6-3-3-4 4"/></svg>`,
+      builder: `<svg viewBox="0 0 24 24" fill="none" stroke="#ddd6fe" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18"/><path d="M12 13v4"/><path d="M10 15h4"/></svg>`
     };
 
     const BASE_APPS = [
-      { id: 'phone', page: 1, name: 'Телефон', color: '#34c759', badge: '✆', customIconUrl: ICONS.phone },
-      { id: 'settings', page: 1, name: 'Настройки', color: '#2c2c2e', badge: '⚙', customIconUrl: ICONS.settings },
-      { id: 'music', page: 1, name: 'Музыка', color: '#ff0033', badge: '♫', customIconUrl: ICONS.music },
-      { id: 'pkghub', page: 1, name: 'Pkg Hub', color: '#34c759', badge: '⊞', customIconUrl: ICONS.pkghub },
-      { id: 'term', page: 1, name: 'nubl-sh', color: '#1c1c1e', badge: '⌘', customIconUrl: '' },
-      { id: 'kernel', page: 1, name: 'Ядро nubl', color: '#ff9500', badge: '◉', customIconUrl: '' },
-      { id: 'lockbtn', page: 1, name: 'Блокировка', color: '#2c2c2e', badge: '⌖', customIconUrl: '' },
-      { id: 'nubldesk', page: 1, name: 'nubl desk', color: '#3584e4', badge: '▣', customIconUrl: '' },
+      { id: 'gallery', page: 1, name: 'Галерея', color: '#2b241d', badge: '🖼', svgKey: 'gallery', customIconUrl: '', tint: '' },
+      { id: 'messages', page: 1, name: 'Сообщения', color: '#0a84ff', badge: '✉', customIconUrl: ICONS.messages, tint: '' },
+      { id: 'camera', page: 1, name: 'Камера', color: '#2c2c2e', badge: '◉', customIconUrl: ICONS.camera, tint: '' },
+      { id: 'settings', page: 1, name: 'Настройки', color: '#2c2c2e', badge: '⚙', customIconUrl: ICONS.settings, tint: '' },
+      { id: 'notes', page: 1, name: 'Заметки', color: '#ff9f0a', badge: '✎', customIconUrl: '', tint: '' },
+      { id: 'music', page: 1, name: 'Музыка', color: '#ff0033', badge: '♫', customIconUrl: ICONS.music, tint: '' },
+      { id: 'pkghub', page: 1, name: 'Pkg Hub', color: '#223149', badge: '⊞', svgKey: 'pkghub', customIconUrl: '', tint: '' },
+      { id: 'look', page: 1, name: 'nubl-look', color: '#1f2430', badge: '◈', svgKey: 'look', customIconUrl: '', tint: '' },
 
-      { id: 'dock_phone', page: 'dock', name: 'Телефон', color: '#34c759', badge: '✆', customIconUrl: ICONS.phone },
-      { id: 'dock_music', page: 'dock', name: 'Музыка', color: '#ff0033', badge: '♫', customIconUrl: ICONS.music },
-      { id: 'dock_term', page: 'dock', name: 'nubl-sh', color: '#1c1c1e', badge: '⌘', customIconUrl: '' },
-      { id: 'dock_set', page: 'dock', name: 'Настройки', color: '#2c2c2e', badge: '⚙', customIconUrl: ICONS.settings }
+      { id: 'browser', page: 2, name: 'Браузер', color: '#1c334a', badge: '🌐', svgKey: 'browser', customIconUrl: '', tint: '' },
+      { id: 'term', page: 2, name: 'nubl-sh', color: '#1c1c1e', badge: '⌘', customIconUrl: '', tint: '' },
+      { id: 'kernel', page: 2, name: 'Ядро nubl', color: '#3a3228', badge: '◉', customIconUrl: '', tint: '' },
+      { id: 'nubldesk', page: 2, name: 'nubl desk', color: '#293b52', badge: '▣', customIconUrl: '', tint: '' },
+
+      { id: 'dock_phone', page: 'dock', name: 'Телефон', color: '#34c759', badge: '✆', customIconUrl: ICONS.phone, tint: '' },
+      { id: 'dock_messages', page: 'dock', name: 'Сообщения', color: '#0a84ff', badge: '✉', customIconUrl: ICONS.messages, tint: '' },
+      { id: 'dock_browser', page: 'dock', name: 'Браузер', color: '#1c334a', badge: '🌐', svgKey: 'browser', customIconUrl: '', tint: '' },
+      { id: 'dock_camera', page: 'dock', name: 'Камера', color: '#2c2c2e', badge: '◉', customIconUrl: ICONS.camera, tint: '' }
     ];
 
     const WALLPAPERS = [
@@ -684,28 +838,57 @@
       { id: 'alpine', name: 'Alpine', bg: 'linear-gradient(180deg, #3a6073 0%, #16222a 100%)', homeBg: 'linear-gradient(180deg, #2b4554 0%, #121a21 100%)' }
     ];
 
+    const ICON_SHAPES = { squircle: '16px', rounded: '22px', circle: '50%', soft: '10px' };
+    const WEATHER_META = {
+      sunny: { icon: '☀', label: 'Солнечно' },
+      cloudy: { icon: '☁', label: 'Облачно' },
+      rain: { icon: '🌧', label: 'Дождь' }
+    };
+
     const audioEngine = new Audio();
+    let cameraStream = null;
+    let lastTimeStr = '09:41';
+    let fakeCallTimer = null;
+    let activeIncomingCall = null;
 
     const state = {
       locked: true,
       aodActive: false,
       deskMode: false,
-      activeShade: null, // 'notif' | 'ctrl' | null
+      homeEditMode: false,
+      activeShade: null,
       homePage: 0,
+      pageEffect: 'slide',
+      iconSize: 58,
+      iconShape: 'squircle',
       volume: 65,
       gameBoost: false,
       fullscreenMode: false,
-      depthEnabled: true,
       clockSize: 74,
+      clockFont: 'display',
+      clockAlign: 'center',
+      clockRedFirst: false,
+      showLockDate: true,
+      lockTint: 0.22,
       bezelColor: '#4a4845',
       wallpaperIndex: 0,
       customMobileWallpaper: null,
       customDeskWallpaper: null,
       layoutOrder: null,
       activeAppId: null,
+      activeAppMeta: null,
       settingsSubpage: null,
       lastIconEl: null,
+      isAnimatingLaunch: false,
       dialNumber: '',
+      callHistory: [
+        { caller: 'genri_zar', number: '+7 900 123-45-67', status: 'Исходящий', time: '09:12', fake: false }
+      ],
+      browserUrl: 'https://example.com',
+      browserDraftUrl: 'https://example.com',
+      webApps: [],
+      batteryPct: 100,
+      batteryCharging: false,
       wifiEnabled: true,
       connectedWifi: 'nublnet',
       wifiNetworks: [
@@ -719,118 +902,111 @@
         { name: 'ThinkPad T14', type: 'ПК', connected: false },
         { name: 'Keychron K2', type: 'Клавиатура', connected: false }
       ],
-      notifications: [
-        { app: 'Pkg Hub', title: 'nubl-breaker готов', text: 'Откройте для активации патча.' }
+      notifications: [],
+      photos: [],
+      messages: [
+        { sender: 'genri_zar', text: 'ZCity?', mine: false },
+        { sender: 'me', text: 'Go', mine: true }
       ],
+      notes: [
+        { id: 1, title: 'Прошивки', body: 'Проверить сборку для santoni и mido' },
+        { id: 2, title: 'nubl OS', body: 'Допилить виджеты и эффекты стола' }
+      ],
+      widgets: {
+        opClock: { enabled: true, page: 0 },
+        weather: { enabled: true, page: 1, city: 'Марсель', temp: 18, condition: 'cloudy' },
+        notes: { enabled: true, page: 1 }
+      },
       tracks: [],
       currentTrackIndex: -1,
       isPlaying: false,
       trackProgress: 0,
       trackDuration: 0,
-      termHistory: [
-        'nubl-sh 1.0 • kernel 4.9.337-nubl-arm64',
-        'Введите help для списка команд.'
-      ],
+      termHistory: ['nubl-sh'],
       breakerReady: false,
-      sideloaderLog: [
-        '[sideloader] ожидает подготовки среды.'
-      ],
+      sideloaderLog: [],
       packages: [
-        {
-          id: 'breaker',
-          appId: 'breaker',
-          name: 'nubl-breaker',
-          pkgFile: 'nubl-breaker-v2.4.pkg',
-          layer: 'Core Patch',
-          desc: 'Утилита подготовки окружения и открытия nubl sideloader.',
-          color: '#1b1d24',
-          badge: '⚑',
-          customIconUrl: ICONS.breaker,
-          installed: false,
-          requiresBreaker: false
-        },
-        {
-          id: 'sideloader',
-          appId: 'sideloader',
-          name: 'nubl sideloader',
-          pkgFile: 'nubl-sideloader-1.9.pkg',
-          layer: 'Command Exec',
-          desc: 'Выполнение команд поверх системы.',
-          color: '#111827',
-          badge: '⌘',
-          customIconUrl: ICONS.sideloader,
-          installed: false,
-          requiresBreaker: true
-        },
-        {
-          id: 'telegram',
-          appId: 'pkg_tg',
-          name: 'Telegram.apk',
-          pkgFile: 'Telegram-arm64.apk',
-          layer: 'Waydroid',
-          desc: 'Мессенджер.',
-          color: '#2aabee',
-          badge: '✈',
-          customIconUrl: '',
-          installed: false,
-          requiresBreaker: false
-        },
-        {
-          id: 'obsidian',
-          appId: 'pkg_obs',
-          name: 'Obsidian.flatpak',
-          pkgFile: 'Obsidian-arm64.flatpak',
-          layer: 'Flatpak',
-          desc: 'Заметки в Markdown.',
-          color: '#7c3aed',
-          badge: '◈',
-          customIconUrl: '',
-          installed: false,
-          requiresBreaker: false
-        }
+        { id: 'webappbuilder', appId: 'webappbuilder', name: 'WebApp Builder', pkgFile: 'webapp-builder-1.0.pkg', layer: 'Web', color: '#2b2447', badge: '⊞', svgKey: 'builder', customIconUrl: '', tint: '', installed: false, requiresBreaker: false },
+        { id: 'breaker', appId: 'breaker', name: 'nubl-breaker', pkgFile: 'nubl-breaker-v2.4.pkg', layer: 'Core', color: '#1b1d24', badge: '⚑', customIconUrl: ICONS.breaker, tint: '', installed: false, requiresBreaker: false },
+        { id: 'fakecall', appId: 'fakecall', name: 'Fake Call', pkgFile: 'fake-call-1.2.pkg', layer: 'Telephony', color: '#152238', badge: '✆', customIconUrl: ICONS.fakecall, tint: '', installed: false, requiresBreaker: false },
+        { id: 'sideloader', appId: 'sideloader', name: 'nubl sideloader', pkgFile: 'nubl-sideloader-1.9.pkg', layer: 'Exec', color: '#111827', badge: '⌘', customIconUrl: ICONS.sideloader, tint: '', installed: false, requiresBreaker: true },
+        { id: 'telegram', appId: 'pkg_tg', name: 'Telegram.apk', pkgFile: 'Telegram-arm64.apk', layer: 'Waydroid', color: '#2aabee', badge: '✈', customIconUrl: '', tint: '', installed: false, requiresBreaker: false },
+        { id: 'obsidian', appId: 'pkg_obs', name: 'Obsidian.flatpak', pkgFile: 'Obsidian-arm64.flatpak', layer: 'Flatpak', color: '#4c3f7a', badge: '◈', customIconUrl: '', tint: '', installed: false, requiresBreaker: false }
       ]
     };
 
+    function normalizeUrl(raw) {
+      const s = (raw || '').trim();
+      if (!s) return 'https://example.com';
+      if (/^https?:\/\//i.test(s)) return s;
+      return `https://${s}`;
+    }
+
     function persistState() {
       try {
-        const snapshot = {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
           homePage: state.homePage,
+          pageEffect: state.pageEffect,
+          iconSize: state.iconSize,
+          iconShape: state.iconShape,
           volume: state.volume,
           gameBoost: state.gameBoost,
-          depthEnabled: state.depthEnabled,
           clockSize: state.clockSize,
+          clockFont: state.clockFont,
+          clockAlign: state.clockAlign,
+          clockRedFirst: state.clockRedFirst,
+          showLockDate: state.showLockDate,
+          lockTint: state.lockTint,
           bezelColor: state.bezelColor,
           wallpaperIndex: state.wallpaperIndex,
           customMobileWallpaper: state.customMobileWallpaper,
           customDeskWallpaper: state.customDeskWallpaper,
           layoutOrder: state.layoutOrder,
+          notes: state.notes,
+          photos: state.photos.slice(0, 12),
+          callHistory: state.callHistory,
+          browserUrl: state.browserUrl,
+          webApps: state.webApps,
+          widgets: state.widgets,
           breakerReady: state.breakerReady,
           installedPkgIds: state.packages.filter(p => p.installed).map(p => p.id)
-        };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+        }));
       } catch (e) {}
     }
 
     function restoreState() {
       try {
+        ['nubl_os_state_v6', 'nubl_os_state_v7', 'nubl_os_state_v8'].forEach(k => localStorage.removeItem(k));
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return;
-        const saved = JSON.parse(raw);
-        if (typeof saved.homePage === 'number') state.homePage = saved.homePage;
-        if (typeof saved.volume === 'number') state.volume = saved.volume;
-        if (typeof saved.gameBoost === 'boolean') state.gameBoost = saved.gameBoost;
-        if (typeof saved.depthEnabled === 'boolean') state.depthEnabled = saved.depthEnabled;
-        if (typeof saved.clockSize === 'number') state.clockSize = saved.clockSize;
-        if (typeof saved.bezelColor === 'string') state.bezelColor = saved.bezelColor;
-        if (typeof saved.wallpaperIndex === 'number') state.wallpaperIndex = saved.wallpaperIndex;
-        if (typeof saved.customMobileWallpaper === 'string') state.customMobileWallpaper = saved.customMobileWallpaper;
-        if (typeof saved.customDeskWallpaper === 'string') state.customDeskWallpaper = saved.customDeskWallpaper;
-        if (Array.isArray(saved.layoutOrder)) state.layoutOrder = saved.layoutOrder;
-        if (typeof saved.breakerReady === 'boolean') state.breakerReady = saved.breakerReady;
-        if (Array.isArray(saved.installedPkgIds)) {
-          state.packages.forEach(p => {
-            p.installed = saved.installedPkgIds.includes(p.id);
-          });
+        const s = JSON.parse(raw);
+        if (typeof s.homePage === 'number') state.homePage = s.homePage;
+        if (typeof s.pageEffect === 'string') state.pageEffect = s.pageEffect;
+        if (typeof s.iconSize === 'number') state.iconSize = s.iconSize;
+        if (typeof s.iconShape === 'string') state.iconShape = s.iconShape;
+        if (typeof s.volume === 'number') state.volume = s.volume;
+        if (typeof s.gameBoost === 'boolean') state.gameBoost = s.gameBoost;
+        if (typeof s.clockSize === 'number') state.clockSize = s.clockSize;
+        if (typeof s.clockFont === 'string') state.clockFont = s.clockFont;
+        if (typeof s.clockAlign === 'string') state.clockAlign = s.clockAlign;
+        if (typeof s.clockRedFirst === 'boolean') state.clockRedFirst = s.clockRedFirst;
+        if (typeof s.showLockDate === 'boolean') state.showLockDate = s.showLockDate;
+        if (typeof s.lockTint === 'number') state.lockTint = s.lockTint;
+        if (typeof s.bezelColor === 'string') state.bezelColor = s.bezelColor;
+        if (typeof s.wallpaperIndex === 'number') state.wallpaperIndex = s.wallpaperIndex;
+        if (typeof s.customMobileWallpaper === 'string') state.customMobileWallpaper = s.customMobileWallpaper;
+        if (typeof s.customDeskWallpaper === 'string') state.customDeskWallpaper = s.customDeskWallpaper;
+        if (Array.isArray(s.notes) && s.notes.length) state.notes = s.notes;
+        if (Array.isArray(s.photos)) state.photos = s.photos;
+        if (Array.isArray(s.callHistory) && s.callHistory.length) state.callHistory = s.callHistory;
+        if (typeof s.browserUrl === 'string') { state.browserUrl = s.browserUrl; state.browserDraftUrl = s.browserUrl; }
+        if (Array.isArray(s.webApps)) state.webApps = s.webApps;
+        if (s.widgets) state.widgets = { ...state.widgets, ...s.widgets };
+        if (typeof s.breakerReady === 'boolean') state.breakerReady = s.breakerReady;
+        if (Array.isArray(s.installedPkgIds)) state.packages.forEach(p => { p.installed = s.installedPkgIds.includes(p.id); });
+        if (Array.isArray(s.layoutOrder)) {
+          const validIds = new Set([...BASE_APPS.map(a => a.id), ...state.packages.map(p => p.appId), ...state.webApps.map(w => w.id)]);
+          state.layoutOrder = s.layoutOrder.filter(e => e && validIds.has(e.id));
         }
       } catch (e) {}
     }
@@ -840,29 +1016,75 @@
       state.customMobileWallpaper = null;
       state.customDeskWallpaper = null;
       state.wallpaperIndex = 0;
+      state.pageEffect = 'slide';
+      state.iconSize = 58;
+      state.iconShape = 'squircle';
+      state.widgets.opClock.page = 0;
+      state.widgets.weather.page = 1;
+      state.widgets.notes.page = 1;
       localStorage.removeItem(STORAGE_KEY);
+      applyDesktopStyle();
       applyWallpaper(0);
       applyDeskWallpaper();
+      renderWidgets(lastTimeStr);
       renderHomeGrids();
-      if (state.activeAppId === 'settings') renderAppContent('settings');
+      setHomePage(0, true);
+      if (state.activeAppId === 'look' || state.activeAppId === 'settings') renderAppContent(state.activeAppId);
+    }
+
+    function applyDesktopStyle() {
+      document.documentElement.style.setProperty('--icon-size', `${state.iconSize}px`);
+      document.documentElement.style.setProperty('--icon-radius', ICON_SHAPES[state.iconShape] || '16px');
+      document.documentElement.style.setProperty('--ls-tint', String(state.lockTint));
+      syncEditSheetButtons();
+    }
+
+    function setIconShape(shape) {
+      state.iconShape = shape;
+      persistState();
+      applyDesktopStyle();
+      if (state.activeAppId === 'look') renderAppContent('look');
+    }
+
+    function setPageEffect(eff) {
+      state.pageEffect = eff;
+      persistState();
+      setHomePage(state.homePage, true);
+      syncEditSheetButtons();
+      if (state.activeAppId === 'look') renderAppContent('look');
+    }
+
+    function syncEditSheetButtons() {
+      document.querySelectorAll('[data-shape-btn]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.shapeBtn === state.iconShape);
+      });
+      document.querySelectorAll('[data-effect-btn]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.effectBtn === state.pageEffect);
+      });
+      const range = document.getElementById('editIconSizeRange');
+      const val = document.getElementById('editIconSizeVal');
+      if (range) range.value = state.iconSize;
+      if (val) val.textContent = `${state.iconSize}px`;
+    }
+
+    function setHomeEditMode(enabled) {
+      state.homeEditMode = Boolean(enabled);
+      document.getElementById('homeScreen').classList.toggle('edit-mode', state.homeEditMode);
+      document.getElementById('editSheet').classList.toggle('open', state.homeEditMode);
+      if (state.homeEditMode) syncEditSheetButtons();
     }
 
     function getAllApps() {
-      const dynamicApps = state.packages
-        .filter(p => p.installed)
-        .map((p, i) => ({
-          id: p.appId,
-          page: i >= 2 ? 2 : 1,
-          name: p.name,
-          color: p.color,
-          badge: p.badge,
-          customIconUrl: p.customIconUrl,
-          isDynamic: true
-        }));
-
-      const combined = [...BASE_APPS, ...dynamicApps];
+      const dynamicApps = state.packages.filter(p => p.installed).map((p, i) => ({
+        id: p.appId, page: i >= 2 ? 2 : 1, name: p.name, color: p.color, badge: p.badge,
+        svgKey: p.svgKey || '', customIconUrl: p.customIconUrl, tint: p.tint || '', isDynamic: true
+      }));
+      const webAppTiles = state.webApps.map((w) => ({
+        id: w.id, page: 1, name: w.name, color: '#1f2937', badge: '🌐',
+        customIconUrl: w.iconUrl || '', tint: '', isWebApp: true, url: w.url
+      }));
+      const combined = [...BASE_APPS, ...dynamicApps, ...webAppTiles];
       if (!Array.isArray(state.layoutOrder) || state.layoutOrder.length === 0) return combined;
-
       const map = new Map(combined.map(a => [a.id, { ...a }]));
       const ordered = [];
       state.layoutOrder.forEach(entry => {
@@ -880,6 +1102,126 @@
     function syncLayoutOrderFromApps(apps) {
       state.layoutOrder = apps.map(a => ({ id: a.id, page: a.page }));
       persistState();
+    }
+
+    function renderIconContent(app) {
+      if (app.customIconUrl && app.customIconUrl.trim() !== '') {
+        return `<img src="${app.customIconUrl.trim()}" alt="" onerror="this.remove();" />`;
+      }
+      if (app.svgKey && SVG_ICONS[app.svgKey]) return SVG_ICONS[app.svgKey];
+      return `<span>${app.badge}</span>`;
+    }
+
+    function createWebApp(name, url, iconUrl) {
+      const cleanName = (name || 'Web App').trim();
+      const cleanUrl = normalizeUrl(url);
+      const cleanIcon = (iconUrl || '').trim();
+      const id = `webapp_${Date.now()}`;
+      state.webApps.push({ id, name: cleanName, url: cleanUrl, iconUrl: cleanIcon });
+      if (Array.isArray(state.layoutOrder)) state.layoutOrder.push({ id, page: 1 });
+      persistState();
+      renderHomeGrids();
+      renderAppContent('webappbuilder');
+    }
+
+    function deleteWebApp(id) {
+      state.webApps = state.webApps.filter(w => w.id !== id);
+      if (Array.isArray(state.layoutOrder)) state.layoutOrder = state.layoutOrder.filter(e => e.id !== id);
+      persistState();
+      renderHomeGrids();
+      renderAppContent('webappbuilder');
+    }
+
+    function openBrowserAtUrl(url) {
+      const clean = normalizeUrl(url);
+      state.browserUrl = clean;
+      state.browserDraftUrl = clean;
+      persistState();
+      openApp('browser', null, { id: 'browser', name: 'Браузер', color: '#1c334a', badge: '🌐', svgKey: 'browser', customIconUrl: '' });
+    }
+
+    function scheduleFakeCall(caller, number, delaySec) {
+      if (fakeCallTimer) clearTimeout(fakeCallTimer);
+      const cleanCaller = (caller || 'Неизвестный').trim();
+      const cleanNumber = (number || '+7 999 000-00-00').trim();
+      const sec = Math.max(0, Math.min(60, Number(delaySec) || 0));
+      fakeCallTimer = setTimeout(() => triggerFakeCall(cleanCaller, cleanNumber), sec * 1000);
+    }
+
+    function triggerFakeCall(caller, number) {
+      activeIncomingCall = { caller, number, time: lastTimeStr };
+      const banner = document.getElementById('callBanner');
+      const callerEl = document.getElementById('callBannerCaller');
+      const numEl = document.getElementById('callBannerNumber');
+      if (callerEl) callerEl.textContent = caller;
+      if (numEl) numEl.textContent = number;
+      if (banner) banner.classList.add('open');
+
+      state.notifications.unshift({
+        app: 'Fake Call',
+        title: `Входящий вызов: ${caller}`,
+        text: `${number} · ${lastTimeStr}`
+      });
+      state.callHistory.unshift({ caller, number, status: 'Входящий (Fake)', time: lastTimeStr, fake: true });
+      persistState();
+      renderNotifications();
+      if (state.activeAppId === 'phone') renderAppContent('phone');
+    }
+
+    function answerFakeCall() {
+      if (!activeIncomingCall) return;
+      const item = state.callHistory.find(c => c.caller === activeIncomingCall.caller && c.number === activeIncomingCall.number);
+      if (item) item.status = 'Принят (Fake)';
+      persistState();
+      activeIncomingCall = null;
+      document.getElementById('callBanner').classList.remove('open');
+      if (state.activeAppId === 'phone') renderAppContent('phone');
+    }
+
+    function declineFakeCall() {
+      if (!activeIncomingCall) return;
+      const item = state.callHistory.find(c => c.caller === activeIncomingCall.caller && c.number === activeIncomingCall.number);
+      if (item) item.status = 'Пропущен (Fake)';
+      persistState();
+      activeIncomingCall = null;
+      document.getElementById('callBanner').classList.remove('open');
+      if (state.activeAppId === 'phone') renderAppContent('phone');
+    }
+
+    function updateBatteryUI() {
+      const bolt = state.batteryCharging ? '⚡' : '';
+      const text = `${bolt}${state.batteryPct}%`;
+      const sbBat = document.getElementById('sbBat');
+      const gnomeBat = document.getElementById('gnomeBat');
+      if (sbBat) sbBat.textContent = text;
+      if (gnomeBat) gnomeBat.textContent = `ᯤ ᛒ ${text}`;
+    }
+
+    function initBatteryDetector() {
+      if (!navigator.getBattery) { updateBatteryUI(); return; }
+      navigator.getBattery().then(bat => {
+        const sync = () => {
+          state.batteryPct = Math.round((bat.level || 0) * 100);
+          state.batteryCharging = Boolean(bat.charging);
+          updateBatteryUI();
+        };
+        sync();
+        bat.addEventListener('levelchange', sync);
+        bat.addEventListener('chargingchange', sync);
+      }).catch(() => updateBatteryUI());
+    }
+
+    function initHardwarePowerDetector() {
+      const enterHardwareAod = () => {
+        if (document.getElementById('bootLayer').classList.contains('hidden-boot')) {
+          lockPhone();
+          state.aodActive = true;
+          document.getElementById('phoneScreen').classList.add('aod-mode');
+        }
+      };
+      document.addEventListener('visibilitychange', () => { if (document.hidden) enterHardwareAod(); });
+      window.addEventListener('pagehide', enterHardwareAod);
+      window.addEventListener('freeze', enterHardwareAod);
     }
 
     audioEngine.volume = state.volume / 100;
@@ -907,23 +1249,21 @@
       if (wifiEl) wifiEl.textContent = state.wifiEnabled ? 'ᯤ' : '';
       if (btEl) btEl.textContent = state.btEnabled ? 'ᛒ' : '';
       if (boostEl) boostEl.textContent = state.gameBoost ? '⚡' : '';
+      updateBatteryUI();
     }
 
-    /* iOS-like Dual-Zone Top Shades */
     function openNotifShade() {
       state.activeShade = 'notif';
       document.getElementById('notifShade').classList.add('open');
       document.getElementById('ctrlShade').classList.remove('open');
       renderNotifications();
     }
-
     function openControlShade() {
       state.activeShade = 'ctrl';
       document.getElementById('ctrlShade').classList.add('open');
       document.getElementById('notifShade').classList.remove('open');
       refreshCC();
     }
-
     function closeShades() {
       state.activeShade = null;
       document.getElementById('notifShade').classList.remove('open');
@@ -933,17 +1273,13 @@
     function renderNotifications() {
       const list = document.getElementById('notifList');
       if (!list) return;
-      if (state.notifications.length === 0) {
-        list.innerHTML = `<div class="notif-card text-xs text-neutral-400">Нет уведомлений</div>`;
-        return;
-      }
-      list.innerHTML = state.notifications.map(n => `
+      list.innerHTML = state.notifications.length ? state.notifications.map(n => `
         <div class="notif-card">
           <div class="text-[10px] text-neutral-400 font-semibold uppercase">${n.app}</div>
           <div class="text-xs font-semibold text-white">${n.title}</div>
           <div class="text-[11px] text-neutral-300">${n.text}</div>
         </div>
-      `).join('');
+      `).join('') : `<div class="notif-card text-xs text-neutral-400">Пусто</div>`;
     }
 
     function setupDualShadeGestures() {
@@ -953,11 +1289,7 @@
         el.addEventListener('pointerdown', (e) => { startY = e.clientY; dragged = false; });
         el.addEventListener('pointermove', (e) => {
           if (startY === null) return;
-          if (e.clientY - startY > 18) {
-            dragged = true;
-            openFn();
-            startY = null;
-          }
+          if (e.clientY - startY > 18) { dragged = true; openFn(); startY = null; }
         });
         el.addEventListener('pointerup', () => {
           if (!dragged && startY !== null) {
@@ -968,7 +1300,6 @@
         });
         el.addEventListener('pointercancel', () => { startY = null; });
       };
-
       bindPull(document.getElementById('sbLeftZone'), openNotifShade);
       bindPull(document.getElementById('sbRightZone'), openControlShade);
 
@@ -983,21 +1314,9 @@
       });
     }
 
-    function toggleWifi() {
-      state.wifiEnabled = !state.wifiEnabled;
-      updateStatusBadges();
-      if (state.activeAppId === 'settings' && state.settingsSubpage === 'wifi') renderAppContent('settings');
-    }
-    function connectWifi(ssid) {
-      if (!state.wifiEnabled) return;
-      state.connectedWifi = ssid;
-      if (state.activeAppId === 'settings' && state.settingsSubpage === 'wifi') renderAppContent('settings');
-    }
-    function toggleBluetooth() {
-      state.btEnabled = !state.btEnabled;
-      updateStatusBadges();
-      if (state.activeAppId === 'settings' && state.settingsSubpage === 'bluetooth') renderAppContent('settings');
-    }
+    function toggleWifi() { state.wifiEnabled = !state.wifiEnabled; updateStatusBadges(); if (state.activeAppId === 'settings' && state.settingsSubpage === 'wifi') renderAppContent('settings'); }
+    function connectWifi(ssid) { if (!state.wifiEnabled) return; state.connectedWifi = ssid; if (state.activeAppId === 'settings' && state.settingsSubpage === 'wifi') renderAppContent('settings'); }
+    function toggleBluetooth() { state.btEnabled = !state.btEnabled; updateStatusBadges(); if (state.activeAppId === 'settings' && state.settingsSubpage === 'bluetooth') renderAppContent('settings'); }
     function toggleBtDevice(idx) {
       if (!state.btEnabled || !state.btDevices[idx]) return;
       const target = state.btDevices[idx];
@@ -1012,17 +1331,25 @@
       const reader = new FileReader();
       reader.onload = () => {
         const dataUrl = String(reader.result || '');
-        if (mode === 'desk') {
-          state.customDeskWallpaper = dataUrl;
-          applyDeskWallpaper();
-        } else {
-          state.customMobileWallpaper = dataUrl;
-          applyWallpaper(state.wallpaperIndex);
-        }
+        if (mode === 'desk') { state.customDeskWallpaper = dataUrl; applyDeskWallpaper(); }
+        else { state.customMobileWallpaper = dataUrl; applyWallpaper(state.wallpaperIndex); }
         persistState();
-        if (state.activeAppId === 'settings') renderAppContent('settings');
+        if (state.activeAppId === 'look' || state.activeAppId === 'settings') renderAppContent(state.activeAppId);
       };
       reader.readAsDataURL(file);
+    }
+
+    function importGalleryPhotos(fileList) {
+      if (!fileList || fileList.length === 0) return;
+      Array.from(fileList).forEach((file) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          state.photos.unshift(String(reader.result || ''));
+          persistState();
+          if (state.activeAppId === 'gallery') renderAppContent('gallery');
+        };
+        reader.readAsDataURL(file);
+      });
     }
 
     function applyDeskWallpaper() {
@@ -1059,14 +1386,13 @@
     function runTermCommand(rawCmd) {
       const cmd = (rawCmd || '').trim();
       if (!cmd) return;
-      state.termHistory.push(`nubl@shell:~$ ${cmd}`);
-      if (cmd === 'help') state.termHistory.push('Команды: uname -a, neofetch, ls, free -h, clear');
-      else if (cmd === 'uname -a') state.termHistory.push('Linux nubl 4.9.337-nubl-arm64 #1 SMP PREEMPT');
-      else if (cmd === 'neofetch') state.termHistory.push('ОС: nubl OS • Ядро: 4.9.337-nubl-arm64');
-      else if (cmd === 'ls') state.termHistory.push('Рабочий стол  Музыка  Пакеты  nubl.config');
-      else if (cmd === 'free -h') state.termHistory.push('Память: 7.6Gi всего, 2.9Gi занято, 4.7Gi свободно');
+      state.termHistory.push(`$ ${cmd}`);
+      if (cmd === 'uname -a') state.termHistory.push('Linux nubl 4.9.337-nubl-arm64');
+      else if (cmd === 'neofetch') state.termHistory.push('nubl OS • 4.9.337-nubl-arm64');
+      else if (cmd === 'ls') state.termHistory.push('bin  etc  home  proc  sys');
+      else if (cmd === 'free -h') state.termHistory.push('7.6G / 2.9G');
       else if (cmd === 'clear') state.termHistory = [];
-      else state.termHistory.push(`nubl-sh: команда не найдена: ${cmd}`);
+      else state.termHistory.push(`127: ${cmd}`);
       if (state.activeAppId === 'term') renderAppContent('term');
     }
 
@@ -1075,13 +1401,46 @@
       if (!cmd) return;
       state.sideloaderLog.push(`$ ${cmd}`);
       if (cmd === 'id') state.sideloaderLog.push('uid=0 gid=0');
-      else if (cmd === 'uname -a') state.sideloaderLog.push('Linux 4.9.337-nubl-arm64 aarch64');
       else if (cmd === 'getprop') state.sideloaderLog.push('[ro.nubl.build]: [1.0.0.NUBL.D20]');
-      else if (cmd === 'dmesg') state.sideloaderLog.push('[0.000] dtbo loaded, binder=ok');
-      else if (cmd === 'ls') state.sideloaderLog.push('system/  vendor/  data/local/tmp/  dev/block/sda');
       else if (cmd === 'clear') state.sideloaderLog = [];
-      else state.sideloaderLog.push(`[ok] ${cmd}`);
+      else state.sideloaderLog.push('0');
       if (state.activeAppId === 'sideloader') renderAppContent('sideloader');
+    }
+
+    async function startCameraStream() {
+      stopCameraStream();
+      const video = document.getElementById('camVideo');
+      if (!video || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+        video.srcObject = cameraStream;
+      } catch (e) {}
+    }
+    function stopCameraStream() {
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(t => t.stop());
+        cameraStream = null;
+      }
+    }
+    function capturePhoto() {
+      const video = document.getElementById('camVideo');
+      const canvas = document.createElement('canvas');
+      canvas.width = 320;
+      canvas.height = 420;
+      const ctx = canvas.getContext('2d');
+      if (video && video.readyState >= 2) {
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      } else {
+        ctx.fillStyle = '#1c1c1e';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#0a84ff';
+        ctx.beginPath();
+        ctx.arc(160, 210, 52, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      state.photos.unshift(canvas.toDataURL('image/jpeg', 0.8));
+      persistState();
+      if (state.activeAppId === 'camera') renderAppContent('camera');
     }
 
     const FAST_BLACK_LOGS = [
@@ -1091,24 +1450,17 @@
       '[  0.006119] mmc0: new HS400 Enhanced strobe MMC card at address 0001',
       '[  0.008450] kobject_uevent_env: uevent_suppress=0 seq=44182',
       '[  0.011092] slab_alloc: kmalloc-2048 <0xffff000008a41200> callers=binder_thread_read',
-      '[  0.014773] drm_atomic_helper_commit_tail: plane=31 fb=118 crtc=0',
-      '[  0.018204] i2c-dev: adapter [msm_i2c] registered as minor 4',
-      '[  0.022911] page_alloc: order-2 GFP_ATOMIC pages=1024 migrated',
-      '[  0.027330] ext4_journal_check_start:83: detected aborted journal',
-      '[  0.031882] rcu_sched: rcu_preempt kthread starved for 14 jiffies',
-      '[  0.036519] pipewire-pulse: graph cycle 88214 quantum=256 rate=48000'
+      '[  0.014773] drm_atomic_helper_commit_tail: plane=31 fb=118 crtc=0'
     ];
 
     function run3sLogsAndReboot(onDone) {
       const overlay = document.getElementById('jbOverlay');
       const box = document.getElementById('jbLogBox');
       if (!overlay || !box) { if (onDone) onDone(); return; }
-
       box.innerHTML = '';
       overlay.classList.add('active');
       const start = performance.now();
       let tick = 0;
-
       const timer = setInterval(() => {
         tick++;
         for (let i = 0; i < 16; i++) {
@@ -1119,7 +1471,6 @@
           box.appendChild(line);
         }
         while (box.children.length > 105) box.removeChild(box.firstChild);
-
         if (performance.now() - start >= 3000) {
           clearInterval(timer);
           if (onDone) onDone();
@@ -1131,14 +1482,23 @@
       }, 40);
     }
 
+    function installJailFromBreaker() {
+      const pkg = state.packages.find(p => p.id === 'breaker');
+      run3sLogsAndReboot(() => {
+        if (pkg) pkg.installed = true;
+        state.breakerReady = true;
+        persistState();
+        renderHomeGrids();
+      });
+    }
+
     let bootTimer = null;
     let bootPct = 0;
     const DMESG_LINES = [
       '[ 0.000000] Linux version 4.9.337-nubl-arm64',
       '[ 0.014820] nubl: custom ROM init',
       '[ 0.042190] binder: ipc driver ready',
-      '[ 0.134005] dsi-panel: OLED calibrated',
-      '[ 0.310590] pipewire: audio graph started'
+      '[ 0.134005] dsi-panel: OLED calibrated'
     ];
 
     function applyBootLogo() {
@@ -1174,7 +1534,7 @@
           dmesgBox.appendChild(line);
           idx++;
         }
-        bootPct = Math.min(100, bootPct + 20);
+        bootPct = Math.min(100, bootPct + 25);
         if (pctEl) pctEl.textContent = `${bootPct}%`;
         if (barEl) barEl.style.width = `${bootPct}%`;
         if (bootPct >= 100) finishBoot();
@@ -1188,40 +1548,36 @@
       document.getElementById('bootLayer').classList.add('hidden-boot');
     }
 
-    let lsPressTimer = null;
-    let lsLongPressed = false;
     function setupLockScreenGestures() {
       const ls = document.getElementById('lockScreen');
       if (!ls) return;
-      const startPress = (e) => {
+      let startY = null, swipedUp = false;
+      ls.addEventListener('pointerdown', (e) => {
         if (e.target.closest('.ls-circle-btn')) return;
-        lsLongPressed = false;
-        lsPressTimer = setTimeout(() => { lsLongPressed = true; openLockCustomizer(); }, 500);
-      };
-      const cancelPress = () => { if (lsPressTimer) { clearTimeout(lsPressTimer); lsPressTimer = null; } };
-      ls.addEventListener('pointerdown', startPress);
-      ls.addEventListener('pointerup', cancelPress);
-      ls.addEventListener('pointerleave', cancelPress);
-      ls.addEventListener('pointercancel', cancelPress);
-      ls.addEventListener('click', (e) => {
-        if (e.target.closest('.ls-circle-btn')) return;
-        if (document.getElementById('lsCustomizer').classList.contains('open')) return;
-        if (state.aodActive) { wakeFromAod(); return; }
-        if (!lsLongPressed) unlockPhone();
+        startY = e.clientY; swipedUp = false;
       });
+      ls.addEventListener('pointermove', (e) => {
+        if (startY === null) return;
+        if (startY - e.clientY > 65) { swipedUp = true; unlockPhone(); startY = null; }
+      });
+      ls.addEventListener('pointerup', (e) => {
+        if (e.target.closest('.ls-circle-btn')) return;
+        if (!swipedUp && startY !== null) togglePower();
+        startY = null;
+      });
+      ls.addEventListener('pointercancel', () => { startY = null; });
     }
-    function openLockCustomizer() { document.getElementById('lsCustomizer').classList.add('open'); }
-    function closeLockCustomizer() { document.getElementById('lsCustomizer').classList.remove('open'); }
+
     function unlockPhone() {
-      closeLockCustomizer();
       state.aodActive = false;
       document.getElementById('phoneScreen').classList.remove('aod-mode');
       state.locked = false;
       document.getElementById('lockScreen').classList.add('unlocked');
     }
     function lockPhone() {
-      closeLockCustomizer();
+      stopCameraStream();
       closeShades();
+      setHomeEditMode(false);
       if (state.deskMode) exitDeskMode();
       if (state.activeAppId) closeApp();
       state.locked = true;
@@ -1233,10 +1589,7 @@
     }
     function togglePower() {
       const screen = document.getElementById('phoneScreen');
-      if (state.aodActive) {
-        wakeFromAod();
-        return;
-      }
+      if (state.aodActive) { wakeFromAod(); return; }
       lockPhone();
       state.aodActive = true;
       screen.classList.add('aod-mode');
@@ -1257,6 +1610,7 @@
     function toggleGameBoost() { state.gameBoost = !state.gameBoost; updateStatusBadges(); persistState(); }
 
     function enterDeskMode() {
+      setHomeEditMode(false);
       if (state.activeAppId) closeApp();
       state.deskMode = true;
       document.body.classList.add('desk-mode');
@@ -1277,32 +1631,34 @@
       const desktopIcons = document.getElementById('gnomeDesktopIcons');
       if (!dock || !desktopIcons) return;
       const allApps = getAllApps();
-      const dockApps = allApps.filter(a => ['phone', 'music', 'term', 'pkghub', 'settings'].includes(a.id));
+      const dockApps = allApps.filter(a => ['phone', 'messages', 'browser', 'camera', 'gallery', 'settings'].includes(a.id));
       dock.innerHTML = '';
       dockApps.forEach(app => {
         const el = document.createElement('div');
         el.className = 'gnome-dock-item';
         el.style.background = app.color;
         el.innerHTML = renderIconContent(app);
-        el.onclick = () => openApp(app.id, el);
+        el.onclick = () => openApp(app.id, el, app);
         dock.appendChild(el);
       });
       const shortcuts = [
-        { id: 'exit_desk', name: 'Exit', color: '#e01b24', badge: '⏻', action: exitDeskMode },
-        { id: 'term', name: 'nubl-sh', color: '#1c1c1e', badge: '⌘', action: (el) => openApp('term', el) },
-        { id: 'pkghub', name: 'Pkg Hub', color: '#34c759', badge: '⊞', customIconUrl: ICONS.pkghub, action: (el) => openApp('pkghub', el) },
-        ...allApps.filter(a => a.isDynamic).map(a => ({
-          id: a.id, name: a.name, color: a.color, badge: a.badge, customIconUrl: a.customIconUrl,
-          action: (el) => openApp(a.id, el)
+        { id: 'exit_desk', name: 'Выход', color: '#e01b24', badge: '⏻', tint: '', action: exitDeskMode },
+        { id: 'gallery', name: 'Галерея', color: '#2b241d', badge: '🖼', svgKey: 'gallery', customIconUrl: '', action: (el, m) => openApp('gallery', el, m) },
+        { id: 'browser', name: 'Браузер', color: '#1c334a', badge: '🌐', svgKey: 'browser', customIconUrl: '', action: (el, m) => openApp('browser', el, m) },
+        { id: 'look', name: 'nubl-look', color: '#1f2430', badge: '◈', svgKey: 'look', customIconUrl: '', action: (el, m) => openApp('look', el, m) },
+        { id: 'pkghub', name: 'Pkg Hub', color: '#223149', badge: '⊞', svgKey: 'pkghub', customIconUrl: '', action: (el, m) => openApp('pkghub', el, m) },
+        ...allApps.filter(a => a.isDynamic || a.isWebApp).map(a => ({
+          id: a.id, name: a.name, color: a.color, badge: a.badge, svgKey: a.svgKey || '', customIconUrl: a.customIconUrl,
+          action: (el, m) => openApp(a.id, el, m)
         })),
-        { id: 'settings', name: 'Настройки', color: '#2c2c2e', badge: '⚙', customIconUrl: ICONS.settings, action: (el) => openApp('settings', el) }
+        { id: 'settings', name: 'Настройки', color: '#2c2c2e', badge: '⚙', customIconUrl: ICONS.settings, action: (el, m) => openApp('settings', el, m) }
       ];
       desktopIcons.innerHTML = '';
       shortcuts.forEach(s => {
         const item = document.createElement('div');
         item.className = 'gnome-shortcut';
         item.innerHTML = `<div class="gnome-shortcut-icon" style="background:${s.color};">${renderIconContent(s)}</div><div class="gnome-shortcut-label">${s.name}</div>`;
-        item.onclick = () => s.action(item.querySelector('.gnome-shortcut-icon'));
+        item.onclick = () => s.action(item.querySelector('.gnome-shortcut-icon'), s);
         desktopIcons.appendChild(item);
       });
     }
@@ -1316,11 +1672,9 @@
       const boostSub = document.getElementById('ccBoostSub');
       const volLabel = document.getElementById('ccVolLabel');
       const volRange = document.getElementById('ccVolRange');
-
       if (wifiTile) wifiTile.classList.toggle('active', state.wifiEnabled);
       if (btTile) btTile.classList.toggle('active', state.btEnabled);
       if (boostTile) boostTile.classList.toggle('active-green', state.gameBoost);
-
       if (wifiSub) wifiSub.textContent = state.wifiEnabled ? state.connectedWifi : 'Выкл';
       if (btSub) {
         const activeDev = state.btDevices.find(d => d.connected);
@@ -1332,18 +1686,239 @@
     }
 
     function onHomeIndicatorTap() {
+      if (state.homeEditMode) { setHomeEditMode(false); return; }
       if (state.activeShade) { closeShades(); return; }
       if (state.aodActive) { wakeFromAod(); return; }
       if (state.locked) { unlockPhone(); return; }
       if (state.activeAppId) { closeApp(); return; }
-      setHomePage(0);
+      setHomePage(0, true);
     }
 
-    function renderIconContent(app) {
-      if (app.customIconUrl && app.customIconUrl.trim() !== '') {
-        return `<img src="${app.customIconUrl.trim()}" alt="${app.name}" onerror="this.remove();" />`;
+    function bindWidgetDrag(el, key, onTap) {
+      let startX = 0, startY = 0, timer = null, active = false, ghost = null, overPage = null;
+      const startDrag = (x, y) => {
+        active = true;
+        el.classList.add('drag-source');
+        ghost = el.cloneNode(true);
+        ghost.classList.add('drag-ghost');
+        ghost.classList.remove('drag-source');
+        ghost.style.width = `${Math.min(el.offsetWidth, 165)}px`;
+        ghost.style.left = `${x}px`;
+        ghost.style.top = `${y}px`;
+        document.body.appendChild(ghost);
+      };
+      const onMove = (e) => {
+        if (!active) {
+          if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) clearTimeout(timer);
+          return;
+        }
+        e.preventDefault();
+        if (ghost) { ghost.style.left = `${e.clientX}px`; ghost.style.top = `${e.clientY}px`; }
+        const screenRect = document.getElementById('phoneScreen').getBoundingClientRect();
+        if (e.clientX < screenRect.left + 36 && state.homePage > 0) setHomePage(0, true);
+        if (e.clientX > screenRect.right - 36 && state.homePage < 1) setHomePage(1, true);
+        document.querySelectorAll('.widgets-grid').forEach(g => g.classList.remove('drag-target'));
+        const t = document.elementFromPoint(e.clientX, e.clientY);
+        const grid = t && t.closest('[data-widget-page]');
+        if (grid) {
+          grid.classList.add('drag-target');
+          overPage = Number(grid.dataset.widgetPage);
+        } else {
+          overPage = null;
+        }
+      };
+      const onUp = () => {
+        clearTimeout(timer);
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        document.querySelectorAll('.widgets-grid').forEach(g => g.classList.remove('drag-target'));
+        el.classList.remove('drag-source');
+        if (ghost) { ghost.remove(); ghost = null; }
+        if (!active) {
+          if (!state.homeEditMode && onTap) onTap();
+          return;
+        }
+        if (overPage !== null && state.widgets[key]) {
+          state.widgets[key].page = overPage;
+          persistState();
+          renderWidgets(lastTimeStr);
+        }
+      };
+      el.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        startX = e.clientX; startY = e.clientY; active = false; overPage = null;
+        const delay = state.homeEditMode ? 120 : 280;
+        timer = setTimeout(() => startDrag(e.clientX, e.clientY), delay);
+        window.addEventListener('pointermove', onMove, { passive: false });
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+      });
+    }
+
+    function renderWidgets(timeStr = lastTimeStr) {
+      lastTimeStr = timeStr;
+      const w0 = document.getElementById('widgetsPage0');
+      const w1 = document.getElementById('widgetsPage1');
+      if (!w0 || !w1) return;
+      w0.innerHTML = '';
+      w1.innerHTML = '';
+
+      const makeOpClock = () => {
+        const d = document.createElement('div');
+        d.className = 'widget-card widget-clock-bare';
+        const parts = timeStr.split(':');
+        const h = parts[0] || '09';
+        const m = parts[1] || '41';
+        d.innerHTML = `<div class="op-clock-digits"><span class="op-red">${h[0]}</span>${h.slice(1)}:${m}</div>`;
+        bindWidgetDrag(d, 'opClock', null);
+        return d;
+      };
+
+      const makeWeather = () => {
+        const w = state.widgets.weather;
+        const meta = WEATHER_META[w.condition] || WEATHER_META.cloudy;
+        const d = document.createElement('div');
+        d.className = 'widget-card widget-square';
+        d.innerHTML = `
+          <div class="flex items-start justify-between">
+            <div class="text-2xl leading-none">${meta.icon}</div>
+            <div class="text-[10px] uppercase text-white/65">${meta.label}</div>
+          </div>
+          <div>
+            <div class="text-2xl font-bold leading-none">${w.temp > 0 ? `+${w.temp}°` : `${w.temp}°`}</div>
+            <div class="text-[11px] text-white/75 mt-1 truncate">${w.city}</div>
+          </div>
+        `;
+        bindWidgetDrag(d, 'weather', () => {
+          state.settingsSubpage = 'weather';
+          openApp('settings', d, { color: '#0a84ff', badge: '☁', customIconUrl: '', tint: '' });
+        });
+        return d;
+      };
+
+      const makeNotes = () => {
+        const top = state.notes[0] || { title: 'Заметки', body: 'Пусто' };
+        const d = document.createElement('div');
+        d.className = 'widget-card widget-square';
+        d.innerHTML = `
+          <div class="flex items-center justify-between text-[11px] text-amber-300 font-semibold">
+            <span>✎ Заметки</span>
+            <span>${state.notes.length}</span>
+          </div>
+          <div class="space-y-1">
+            <div class="text-xs font-bold line-clamp-1">${top.title}</div>
+            <div class="text-[11px] text-white/75 line-clamp-2">${top.body}</div>
+          </div>
+        `;
+        bindWidgetDrag(d, 'notes', () => openApp('notes', d, { color: '#ff9f0a', badge: '✎', customIconUrl: '', tint: '' }));
+        return d;
+      };
+
+      [
+        { cfg: state.widgets.opClock, el: makeOpClock },
+        { cfg: state.widgets.weather, el: makeWeather },
+        { cfg: state.widgets.notes, el: makeNotes }
+      ].forEach(({ cfg, el }) => {
+        if (!cfg || !cfg.enabled) return;
+        (cfg.page === 1 ? w1 : w0).appendChild(el());
+      });
+    }
+
+    let pageOffset = 0;
+
+    function applyPageTransforms(progress, animate) {
+      const p0 = document.getElementById('homePage0');
+      const p1 = document.getElementById('homePage1');
+      if (!p0 || !p1) return;
+      const eff = state.pageEffect || 'slide';
+      const ease = animate ? 'transform 0.42s var(--spring-ease), opacity 0.35s ease' : 'none';
+      p0.style.transition = ease;
+      p1.style.transition = ease;
+
+      const t0 = -progress * 100;
+      const t1 = (1 - progress) * 100;
+
+      if (eff === 'cube') {
+        p0.style.transformOrigin = 'right center';
+        p1.style.transformOrigin = 'left center';
+        p0.style.transform = `translateX(${t0}%) rotateY(${-progress * 68}deg)`;
+        p1.style.transform = `translateX(${t1}%) rotateY(${(1 - progress) * 68}deg)`;
+        p0.style.opacity = String(Math.max(0.25, 1 - progress * 0.65));
+        p1.style.opacity = String(Math.max(0.25, progress));
+      } else if (eff === 'fade') {
+        p0.style.transform = `translateX(${t0 * 0.15}%) scale(${1 - progress * 0.06})`;
+        p1.style.transform = `translateX(${t1 * 0.15}%) scale(${0.94 + progress * 0.06})`;
+        p0.style.opacity = String(Math.max(0, 1 - progress));
+        p1.style.opacity = String(Math.max(0, progress));
+      } else if (eff === 'stack') {
+        p0.style.transform = `translateX(${t0 * 0.35}%) scale(${1 - progress * 0.12})`;
+        p1.style.transform = `translateX(${t1}%)`;
+        p0.style.opacity = String(Math.max(0.35, 1 - progress * 0.55));
+        p1.style.opacity = '1';
+      } else if (eff === 'zoom') {
+        const z0 = 1 - Math.sin(progress * Math.PI) * 0.14;
+        const z1 = 1 - Math.sin((1 - progress) * Math.PI) * 0.14;
+        p0.style.transform = `translateX(${t0}%) scale(${z0})`;
+        p1.style.transform = `translateX(${t1}%) scale(${z1})`;
+        p0.style.opacity = '1';
+        p1.style.opacity = '1';
+      } else {
+        p0.style.transform = `translateX(${t0}%)`;
+        p1.style.transform = `translateX(${t1}%)`;
+        p0.style.opacity = '1';
+        p1.style.opacity = '1';
       }
-      return `<span>${app.badge}</span>`;
+    }
+
+    function setHomePage(idx, animate = true) {
+      state.homePage = Math.max(0, Math.min(1, idx));
+      pageOffset = state.homePage;
+      applyPageTransforms(pageOffset, animate);
+      document.getElementById('pageDot0').className = `w-2 h-2 rounded-full cursor-pointer ${state.homePage === 0 ? 'bg-white' : 'bg-white/35'}`;
+      document.getElementById('pageDot1').className = `w-2 h-2 rounded-full cursor-pointer ${state.homePage === 1 ? 'bg-white' : 'bg-white/35'}`;
+      persistState();
+    }
+
+    function setupPageSwipeAndLongPress() {
+      const vp = document.getElementById('pagesViewport');
+      if (!vp) return;
+      let startX = 0, startY = 0, tracking = false, startOffset = 0, holdTimer = null;
+
+      vp.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('.app-tile') || e.target.closest('.widget-card')) return;
+        tracking = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        startOffset = pageOffset;
+        vp.classList.add('dragging');
+        clearTimeout(holdTimer);
+        holdTimer = setTimeout(() => {
+          tracking = false;
+          vp.classList.remove('dragging');
+          setHomeEditMode(true);
+        }, 3000);
+      });
+
+      vp.addEventListener('pointermove', (e) => {
+        if (!tracking) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        if (Math.hypot(dx, dy) > 8) clearTimeout(holdTimer);
+        const width = vp.clientWidth || 340;
+        pageOffset = Math.max(0, Math.min(1, startOffset - dx / width));
+        applyPageTransforms(pageOffset, false);
+      });
+
+      const finish = () => {
+        clearTimeout(holdTimer);
+        if (!tracking) return;
+        tracking = false;
+        vp.classList.remove('dragging');
+        setHomePage(pageOffset > 0.45 ? 1 : 0, true);
+      };
+      vp.addEventListener('pointerup', finish);
+      vp.addEventListener('pointercancel', finish);
     }
 
     let dragSession = null;
@@ -1353,8 +1928,8 @@
       document.querySelectorAll('.drag-source').forEach(el => el.classList.remove('drag-source'));
     }
 
-    function bindTileDrag(tile, app, iconBox) {
-      let startX = 0, startY = 0, timer = null, active = false, ghost = null;
+    function bindTileInteraction(tile, app, iconBox) {
+      let startX = 0, startY = 0, timer = null, active = false, ghost = null, moved = false;
 
       const startDrag = (clientX, clientY) => {
         active = true;
@@ -1369,38 +1944,27 @@
       };
 
       const onPointerMove = (e) => {
-        if (!active) {
-          if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) clearTimeout(timer);
-          return;
+        if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) {
+          moved = true;
+          if (!active) clearTimeout(timer);
         }
+        if (!active) return;
         e.preventDefault();
         if (ghost) { ghost.style.left = `${e.clientX}px`; ghost.style.top = `${e.clientY}px`; }
-
         const screenRect = document.getElementById('phoneScreen').getBoundingClientRect();
-        if (e.clientX < screenRect.left + 32 && state.homePage > 0) setHomePage(0);
-        if (e.clientX > screenRect.right - 32 && state.homePage < 1) setHomePage(1);
-
+        if (e.clientX < screenRect.left + 32 && state.homePage > 0) setHomePage(0, true);
+        if (e.clientX > screenRect.right - 32 && state.homePage < 1) setHomePage(1, true);
         clearDragHighlights();
         tile.classList.add('drag-source');
-
         const targetEl = document.elementFromPoint(e.clientX, e.clientY);
         if (!targetEl) return;
-
         const targetTile = targetEl.closest('.app-tile');
         if (targetTile && targetTile.dataset.appId && targetTile.dataset.appId !== app.id) {
-          targetTile.classList.add('drag-over');
-          dragSession.overAppId = targetTile.dataset.appId;
-        } else {
-          dragSession.overAppId = null;
-        }
-
+          targetTile.classList.add('drag-over'); dragSession.overAppId = targetTile.dataset.appId;
+        } else dragSession.overAppId = null;
         const container = targetEl.closest('[data-page]');
-        if (container) {
-          container.classList.add('drag-target');
-          dragSession.overContainer = container.dataset.page;
-        } else {
-          dragSession.overContainer = null;
-        }
+        if (container) { container.classList.add('drag-target'); dragSession.overContainer = container.dataset.page; }
+        else dragSession.overContainer = null;
       };
 
       const finishDrag = () => {
@@ -1411,9 +1975,11 @@
         if (ghost) { ghost.remove(); ghost = null; }
 
         if (!active) {
-          if (app.id === 'lockbtn') { lockPhone(); return; }
-          if (app.id === 'nubldesk') { enterDeskMode(); return; }
-          openApp(app.id, iconBox);
+          if (!moved && !state.homeEditMode) {
+            if (app.id === 'nubldesk') enterDeskMode();
+            else if (app.isWebApp && app.url) openBrowserAtUrl(app.url);
+            else openApp(app.id, iconBox, app);
+          }
           clearDragHighlights();
           return;
         }
@@ -1421,19 +1987,13 @@
         const apps = getAllApps();
         const fromIdx = apps.findIndex(a => a.id === app.id);
         if (fromIdx !== -1 && dragSession) {
-          const [moved] = apps.splice(fromIdx, 1);
-          const destPage = dragSession.overContainer
-            ? (dragSession.overContainer === 'dock' ? 'dock' : Number(dragSession.overContainer))
-            : moved.page;
-          moved.page = destPage;
-
+          const [movedItem] = apps.splice(fromIdx, 1);
+          movedItem.page = dragSession.overContainer ? (dragSession.overContainer === 'dock' ? 'dock' : Number(dragSession.overContainer)) : movedItem.page;
           if (dragSession.overAppId) {
             const toIdx = apps.findIndex(a => a.id === dragSession.overAppId);
-            if (toIdx !== -1) { moved.page = apps[toIdx].page; apps.splice(toIdx, 0, moved); }
-            else apps.push(moved);
-          } else {
-            apps.push(moved);
-          }
+            if (toIdx !== -1) { movedItem.page = apps[toIdx].page; apps.splice(toIdx, 0, movedItem); }
+            else apps.push(movedItem);
+          } else apps.push(movedItem);
           syncLayoutOrderFromApps(apps);
           renderHomeGrids();
         }
@@ -1443,8 +2003,9 @@
 
       tile.addEventListener('pointerdown', (e) => {
         if (e.button !== 0 && e.pointerType === 'mouse') return;
-        startX = e.clientX; startY = e.clientY; active = false;
-        timer = setTimeout(() => startDrag(e.clientX, e.clientY), 180);
+        startX = e.clientX; startY = e.clientY; active = false; moved = false;
+        const delay = state.homeEditMode ? 120 : 280;
+        timer = setTimeout(() => startDrag(e.clientX, e.clientY), delay);
         window.addEventListener('pointermove', onPointerMove, { passive: false });
         window.addEventListener('pointerup', finishDrag);
         window.addEventListener('pointercancel', finishDrag);
@@ -1463,7 +2024,7 @@
         tile.dataset.appId = app.id;
         tile.innerHTML = `<div class="app-icon-box" style="background:${app.color};">${renderIconContent(app)}</div><div class="app-label">${app.name}</div>`;
         const iconBox = tile.querySelector('.app-icon-box');
-        bindTileDrag(tile, app, iconBox);
+        bindTileInteraction(tile, app, iconBox);
         if (app.page === 1) p1.appendChild(tile);
         else if (app.page === 2) p2.appendChild(tile);
         else if (app.page === 'dock') dock.appendChild(tile);
@@ -1471,16 +2032,13 @@
       if (state.deskMode) renderGnomeDesk();
     }
 
-    function setHomePage(idx) {
-      state.homePage = idx;
-      document.getElementById('pagesSlider').style.transform = `translateX(-${idx * 50}%)`;
-      document.getElementById('pageDot0').className = `w-2 h-2 rounded-full cursor-pointer ${idx === 0 ? 'bg-white' : 'bg-white/35'}`;
-      document.getElementById('pageDot1').className = `w-2 h-2 rounded-full cursor-pointer ${idx === 1 ? 'bg-white' : 'bg-white/35'}`;
-      persistState();
-    }
-
     function normalizeAppId(rawId) {
-      return { dock_phone: 'phone', dock_music: 'music', dock_term: 'term', dock_set: 'settings' }[rawId] || rawId;
+      return {
+        dock_phone: 'phone',
+        dock_messages: 'messages',
+        dock_browser: 'browser',
+        dock_camera: 'camera'
+      }[rawId] || rawId;
     }
 
     function onAppBack() {
@@ -1492,70 +2050,133 @@
       closeApp();
     }
 
-    function openApp(rawId, iconEl) {
+    function buildStretchHtml(meta) {
+      if (meta.customIconUrl) return `<img src="${meta.customIconUrl}" alt="" />`;
+      if (meta.svgKey && SVG_ICONS[meta.svgKey]) return SVG_ICONS[meta.svgKey];
+      return `<span style="font-size:32px;font-weight:700;color:#fff;">${meta.badge || '◉'}</span>`;
+    }
+
+    function openApp(rawId, iconEl, appMeta) {
+      if (state.isAnimatingLaunch) return;
       const appId = normalizeAppId(rawId);
       const viewport = document.getElementById('appViewport');
       const screen = document.getElementById('phoneScreen');
       const home = document.getElementById('homeScreen');
-      const statusBar = document.getElementById('statusBar');
-      if (!viewport || !screen) return;
+      const stretch = document.getElementById('iconStretchLayer');
+      if (!viewport || !screen || !stretch) return;
+
       if (state.aodActive) wakeFromAod();
       if (state.locked) unlockPhone();
+
       state.activeAppId = appId;
       state.settingsSubpage = null;
       state.lastIconEl = iconEl || null;
-      renderAppContent(appId);
-      viewport.classList.add('visible');
-      if (home && !state.deskMode) home.classList.add('app-active');
-      if (statusBar && !state.deskMode) statusBar.style.opacity = '1';
+      const meta = appMeta || getAllApps().find(a => a.id === appId) || { color: '#1c1c1e', badge: '◉', customIconUrl: '' };
+      state.activeAppMeta = meta;
 
-      if (iconEl && iconEl.getBoundingClientRect) {
-        const screenRect = screen.getBoundingClientRect();
-        const iconRect = iconEl.getBoundingClientRect();
-        const scaleX = Math.max(0.12, iconRect.width / screenRect.width);
-        const scaleY = Math.max(0.06, iconRect.height / screenRect.height);
-        viewport.style.transition = 'none';
-        viewport.style.inset = '0';
-        viewport.style.transformOrigin = 'top left';
-        viewport.style.borderRadius = '24px';
-        viewport.style.transform = `translate(${iconRect.left - screenRect.left}px, ${iconRect.top - screenRect.top}px) scale(${scaleX}, ${scaleY})`;
-        void viewport.offsetWidth;
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          viewport.style.transition = 'transform 0.42s var(--spring-ease), border-radius 0.42s var(--spring-ease)';
-          viewport.style.transform = 'translate(0px, 0px) scale(1, 1)';
-          viewport.style.borderRadius = '0px';
-        }));
-      } else {
-        viewport.style.inset = '0'; viewport.style.transform = 'none';
-      }
+      renderAppContent(appId);
+      if (appId === 'camera') setTimeout(startCameraStream, 80);
+
+      const screenRect = screen.getBoundingClientRect();
+      const iconRect = (iconEl && iconEl.getBoundingClientRect) ? iconEl.getBoundingClientRect() : {
+        left: screenRect.left + screenRect.width * 0.4,
+        top: screenRect.top + screenRect.height * 0.4,
+        width: 58, height: 58
+      };
+
+      state.isAnimatingLaunch = true;
+      viewport.classList.remove('closing', 'visible');
+
+      stretch.style.transition = 'none';
+      stretch.style.background = meta.color || '#1c1c1e';
+      stretch.style.left = `${iconRect.left - screenRect.left}px`;
+      stretch.style.top = `${iconRect.top - screenRect.top}px`;
+      stretch.style.width = `${iconRect.width}px`;
+      stretch.style.height = `${iconRect.height}px`;
+      stretch.style.borderRadius = ICON_SHAPES[state.iconShape] || '18px';
+      stretch.style.opacity = '1';
+      stretch.innerHTML = buildStretchHtml(meta);
+      stretch.classList.add('active');
+
+      if (home && !state.deskMode) home.classList.add('app-active');
+
+      void stretch.offsetWidth;
+      requestAnimationFrame(() => {
+        stretch.style.transition = 'left 0.44s var(--spring-ease), top 0.44s var(--spring-ease), width 0.44s var(--spring-ease), height 0.44s var(--spring-ease), border-radius 0.44s var(--spring-ease), opacity 0.28s ease 0.28s';
+        stretch.style.left = '0px';
+        stretch.style.top = '0px';
+        stretch.style.width = `${screenRect.width}px`;
+        stretch.style.height = `${screenRect.height}px`;
+        stretch.style.borderRadius = '0px';
+
+        setTimeout(() => {
+          viewport.classList.add('visible');
+          stretch.style.opacity = '0';
+          setTimeout(() => {
+            stretch.classList.remove('active');
+            state.isAnimatingLaunch = false;
+          }, 260);
+        }, 280);
+      });
     }
 
     function closeApp() {
+      stopCameraStream();
       const viewport = document.getElementById('appViewport');
       const screen = document.getElementById('phoneScreen');
+      const stretch = document.getElementById('iconStretchLayer');
       const home = document.getElementById('homeScreen');
-      if (!viewport) return;
+      if (!viewport || !screen || !stretch) return;
+
       if (home) home.classList.remove('app-active');
-      const iconEl = state.lastIconEl;
-      if (iconEl && screen) {
-        const screenRect = screen.getBoundingClientRect();
-        const iconRect = iconEl.getBoundingClientRect();
-        const scaleX = Math.max(0.12, iconRect.width / screenRect.width);
-        const scaleY = Math.max(0.06, iconRect.height / screenRect.height);
-        viewport.style.transition = 'transform 0.36s var(--spring-ease), border-radius 0.36s var(--spring-ease)';
-        viewport.style.transform = `translate(${iconRect.left - screenRect.left}px, ${iconRect.top - screenRect.top}px) scale(${scaleX}, ${scaleY})`;
-        viewport.style.borderRadius = '24px';
-        setTimeout(() => { viewport.classList.remove('visible'); viewport.style.transform = 'none'; state.activeAppId = null; }, 350);
-      } else {
-        viewport.classList.remove('visible'); state.activeAppId = null;
-      }
+      const meta = state.activeAppMeta || { color: '#1c1c1e', badge: '◉', customIconUrl: '' };
+      const screenRect = screen.getBoundingClientRect();
+      const iconRect = (state.lastIconEl && state.lastIconEl.getBoundingClientRect) ? state.lastIconEl.getBoundingClientRect() : {
+        left: screenRect.left + screenRect.width * 0.4,
+        top: screenRect.top + screenRect.height * 0.75,
+        width: 58, height: 58
+      };
+
+      state.isAnimatingLaunch = true;
+      stretch.style.transition = 'none';
+      stretch.style.background = meta.color || '#1c1c1e';
+      stretch.style.left = '0px';
+      stretch.style.top = '0px';
+      stretch.style.width = `${screenRect.width}px`;
+      stretch.style.height = `${screenRect.height}px`;
+      stretch.style.borderRadius = '0px';
+      stretch.style.opacity = '0.92';
+      stretch.innerHTML = buildStretchHtml(meta);
+      stretch.classList.add('active');
+
+      viewport.classList.add('closing');
+
+      void stretch.offsetWidth;
+      requestAnimationFrame(() => {
+        stretch.style.transition = 'left 0.4s var(--close-ease), top 0.4s var(--close-ease), width 0.4s var(--close-ease), height 0.4s var(--close-ease), border-radius 0.4s var(--close-ease), opacity 0.22s ease 0.22s';
+        stretch.style.left = `${iconRect.left - screenRect.left}px`;
+        stretch.style.top = `${iconRect.top - screenRect.top}px`;
+        stretch.style.width = `${iconRect.width}px`;
+        stretch.style.height = `${iconRect.height}px`;
+        stretch.style.borderRadius = ICON_SHAPES[state.iconShape] || '18px';
+        stretch.style.opacity = '0';
+
+        setTimeout(() => {
+          viewport.classList.remove('visible', 'closing');
+          stretch.classList.remove('active');
+          state.activeAppId = null;
+          state.activeAppMeta = null;
+          state.settingsSubpage = null;
+          state.isAnimatingLaunch = false;
+        }, 410);
+      });
     }
 
     function setFullscreenMode(enabled) {
       state.fullscreenMode = Boolean(enabled);
       document.body.classList.toggle('fullscreen-os', state.fullscreenMode);
       document.getElementById('exitFullscreenBtn').classList.toggle('hidden', !state.fullscreenMode);
-      if (state.activeAppId === 'settings') renderAppContent('settings');
+      if (state.activeAppId === 'look' || state.activeAppId === 'settings') renderAppContent(state.activeAppId);
     }
 
     function setBezelColor(hex) {
@@ -1574,28 +2195,22 @@
       persistState();
     }
 
-    function updateLockClockStyle(sizeVal, depthEnabled) {
-      state.clockSize = Number(sizeVal);
-      state.depthEnabled = Boolean(depthEnabled);
-      document.getElementById('lsClock').style.fontSize = `${state.clockSize}px`;
-      document.getElementById('lsDepthSvg').classList.toggle('active', state.depthEnabled);
-    }
-
-    function activateBreakerFromApp() {
-      run3sLogsAndReboot(() => {
-        const breakerPkg = state.packages.find(p => p.id === 'breaker');
-        if (breakerPkg) breakerPkg.installed = true;
-        state.breakerReady = true;
-        state.sideloaderLog.push('[+] sideloader готов после перезагрузки.');
-        persistState();
-        renderHomeGrids();
-      });
+    function applyLockClockStyle() {
+      const clockEl = document.getElementById('lsClock');
+      const wrapEl = document.getElementById('lsClockWrap');
+      const dateEl = document.getElementById('lsDate');
+      if (clockEl) {
+        clockEl.style.fontSize = `${state.clockSize}px`;
+        clockEl.className = `ls-clock ls-font-${state.clockFont}`;
+      }
+      if (wrapEl) wrapEl.classList.toggle('align-left', state.clockAlign === 'left');
+      if (dateEl) dateEl.classList.toggle('hidden', !state.showLockDate);
+      applyDesktopStyle();
     }
 
     function downloadAndInstallPackage(index) {
       const pkg = state.packages[index];
       if (!pkg) return;
-
       if (pkg.installed) {
         pkg.installed = false;
         if (pkg.id === 'breaker') {
@@ -1603,32 +2218,31 @@
           const sl = state.packages.find(p => p.id === 'sideloader');
           if (sl) sl.installed = false;
         }
-        persistState();
-        renderHomeGrids();
-        renderAppContent('pkghub');
-        return;
+        persistState(); renderHomeGrids(); renderAppContent('pkghub'); return;
       }
-
-      if (pkg.requiresBreaker && !state.breakerReady) {
-        state.sideloaderLog.push('[!] Сначала активируйте nubl-breaker.');
-        renderAppContent('pkghub');
-        return;
-      }
-
-      if (pkg.id === 'breaker') {
-        openApp('breaker');
-        return;
-      }
-
+      if (pkg.requiresBreaker && !state.breakerReady) return;
       pkg.installed = true;
-      persistState();
-      renderHomeGrids();
-      renderAppContent('pkghub');
+      persistState(); renderHomeGrids(); renderAppContent('pkghub');
     }
 
-    function openSettingsSub(sub) {
-      state.settingsSubpage = sub;
-      renderAppContent('settings');
+    function openSettingsSub(sub) { state.settingsSubpage = sub; renderAppContent('settings'); }
+
+    function addNote() {
+      const t = document.getElementById('noteTitleInput');
+      const b = document.getElementById('noteBodyInput');
+      if (!t || !b) return;
+      const title = t.value.trim() || 'Без названия';
+      const body = b.value.trim() || 'Пустая заметка';
+      state.notes.unshift({ id: Date.now(), title, body });
+      persistState();
+      renderWidgets(lastTimeStr);
+      renderAppContent('notes');
+    }
+    function deleteNote(id) {
+      state.notes = state.notes.filter(n => n.id !== id);
+      persistState();
+      renderWidgets(lastTimeStr);
+      renderAppContent('notes');
     }
 
     function renderAppContent(appId) {
@@ -1636,18 +2250,299 @@
       const bodyEl = document.getElementById('appBody');
       if (!titleEl || !bodyEl) return;
 
+      if (appId === 'browser') {
+        titleEl.textContent = 'Браузер';
+        bodyEl.innerHTML = `
+          <div class="flex flex-col gap-2.5 flex-1 min-h-0">
+            <form onsubmit="event.preventDefault(); const u = normalizeUrl(document.getElementById('brUrl').value); state.browserUrl = u; state.browserDraftUrl = u; persistState(); renderAppContent('browser');" class="flex gap-1.5">
+              <input id="brUrl" type="text" value="${state.browserDraftUrl}" placeholder="https://..." class="flex-1 px-3 py-2 rounded-xl bg-[#1c1c1e] text-xs text-white border border-white/10 font-mono" />
+              <button type="submit" class="px-3 py-2 rounded-xl bg-[#0a84ff] text-white text-xs font-semibold cursor-pointer">GO</button>
+              <a href="${state.browserUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-2 rounded-xl bg-white/10 text-white text-xs flex items-center">↗</a>
+            </form>
+            <div class="flex gap-1.5 overflow-x-auto pb-0.5">
+              ${['https://example.com', 'https://wikipedia.org', 'https://github.com'].map(u => `<button onclick="state.browserUrl='${u}'; state.browserDraftUrl='${u}'; persistState(); renderAppContent('browser');" class="chip-btn shrink-0">${u.replace('https://', '')}</button>`).join('')}
+            </div>
+            <iframe src="${state.browserUrl}" class="w-full flex-1 min-h-[360px] rounded-2xl bg-white border border-white/10" referrerpolicy="no-referrer"></iframe>
+          </div>`;
+        return;
+      }
+
+      if (appId === 'gallery') {
+        titleEl.textContent = 'Галерея';
+        bodyEl.innerHTML = `
+          <div class="flex items-center justify-between mb-3">
+            <div class="text-xs text-[var(--text-secondary)]">Фото: ${state.photos.length}</div>
+            <label class="px-3 py-1.5 rounded-xl bg-[#0a84ff] text-white text-xs font-semibold cursor-pointer">+ Добавить фото<input type="file" accept="image/*" multiple class="hidden" onchange="importGalleryPhotos(this.files)" /></label>
+          </div>
+          ${state.photos.length ? `
+            <div class="grid grid-cols-3 gap-2">
+              ${state.photos.map((src, idx) => `
+                <div class="relative rounded-xl overflow-hidden bg-white/10 aspect-square">
+                  <img src="${src}" class="w-full h-full object-cover" alt="" />
+                  <button onclick="state.photos.splice(${idx}, 1); persistState(); renderAppContent('gallery');" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 text-white text-[10px] cursor-pointer">✕</button>
+                </div>
+              `).join('')}
+            </div>` : `<div class="ios-card p-6 text-center text-xs text-[var(--text-secondary)]">Пока пусто. Сними фото в Камере или добавь файл.</div>`}`;
+        return;
+      }
+
+      if (appId === 'webappbuilder') {
+        titleEl.textContent = 'WebApp Builder';
+        bodyEl.innerHTML = `
+          <div class="ios-card p-4 space-y-2.5">
+            <div class="text-xs font-bold">Создать веб-приложение</div>
+            <input id="waName" type="text" placeholder="Название приложения" class="w-full px-3 py-2 rounded-xl bg-white/10 text-xs text-white" />
+            <input id="waUrl" type="text" placeholder="Ссылка на сайт (https://...)" class="w-full px-3 py-2 rounded-xl bg-white/10 text-xs text-white font-mono" />
+            <input id="waIcon" type="text" placeholder="Ссылка на лого (опционально)" class="w-full px-3 py-2 rounded-xl bg-white/10 text-xs text-white font-mono" />
+            <button onclick="createWebApp(document.getElementById('waName').value, document.getElementById('waUrl').value, document.getElementById('waIcon').value);" class="w-full py-2.5 rounded-xl bg-[#0a84ff] text-white text-xs font-bold cursor-pointer">Добавить на экран</button>
+          </div>
+          <div class="ios-group-title">Созданные приложения</div>
+          <div class="ios-card">
+            ${state.webApps.length ? state.webApps.map(w => `
+              <div class="ios-row items-center">
+                <div class="flex items-center gap-3 min-w-0" onclick="openBrowserAtUrl('${w.url}')">
+                  <div class="w-9 h-9 rounded-xl bg-white/10 overflow-hidden flex items-center justify-center shrink-0">${w.iconUrl ? `<img src="${w.iconUrl}" class="w-full h-full object-cover" alt="" />` : '🌐'}</div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold truncate">${w.name}</div>
+                    <div class="text-[10px] text-[var(--text-secondary)] truncate font-mono">${w.url}</div>
+                  </div>
+                </div>
+                <button onclick="deleteWebApp('${w.id}')" class="text-xs text-red-400 cursor-pointer shrink-0">✕</button>
+              </div>
+            `).join('') : `<div class="ios-row text-xs text-[var(--text-secondary)]">Пока нет веб-приложений</div>`}
+          </div>`;
+        return;
+      }
+
+      if (appId === 'fakecall') {
+        titleEl.textContent = 'Fake Call';
+        bodyEl.innerHTML = `
+          <div class="ios-card p-4 space-y-3">
+            <div class="flex items-center gap-3">
+              <img src="${ICONS.fakecall}" class="w-12 h-12 rounded-2xl object-cover border border-white/15" alt="" />
+              <div>
+                <div class="text-sm font-bold">Фейковый звонок</div>
+                <div class="text-[11px] text-[var(--text-secondary)]">Уведомление + запись в Телефон</div>
+              </div>
+            </div>
+            <input id="fcCaller" type="text" value="Мама" placeholder="Имя абонента" class="w-full px-3 py-2 rounded-xl bg-white/10 text-xs text-white" />
+            <input id="fcNumber" type="text" value="+7 999 412-88-10" placeholder="Номер" class="w-full px-3 py-2 rounded-xl bg-white/10 text-xs text-white font-mono" />
+            <div class="flex items-center justify-between text-xs">
+              <span>Задержка (сек)</span>
+              <input id="fcDelay" type="number" min="0" max="60" value="3" class="w-20 px-2.5 py-1.5 rounded-xl bg-white/10 text-xs text-white font-mono text-right" />
+            </div>
+            <button onclick="const c = document.getElementById('fcCaller').value; const n = document.getElementById('fcNumber').value; const d = document.getElementById('fcDelay').value; scheduleFakeCall(c, n, d);" class="w-full py-2.5 rounded-xl bg-[#34c759] text-black text-xs font-bold cursor-pointer">Запустить звонок</button>
+          </div>`;
+        return;
+      }
+
+      if (appId === 'breaker') {
+        titleEl.textContent = 'nubl-breaker';
+        bodyEl.innerHTML = `
+          <div class="ios-card p-5 space-y-3 text-center">
+            <div class="text-base font-bold">nubl-breaker</div>
+            <div class="text-xs text-[var(--text-secondary)]">Статус джейла: <span class="${state.breakerReady ? 'text-emerald-400 font-semibold' : 'text-amber-300'}">${state.breakerReady ? 'Активен' : 'Не установлен'}</span></div>
+            <button onclick="installJailFromBreaker()" class="w-full py-2.5 rounded-xl bg-white text-black text-xs font-bold cursor-pointer">Поставить джейл</button>
+          </div>`;
+        return;
+      }
+
+      if (appId === 'notes') {
+        titleEl.textContent = 'Заметки';
+        bodyEl.innerHTML = `
+          <div class="ios-card p-3 space-y-2">
+            <input id="noteTitleInput" type="text" placeholder="Заголовок..." class="w-full px-3 py-2 rounded-xl bg-white/10 text-xs text-white" />
+            <textarea id="noteBodyInput" rows="2" placeholder="Текст заметки..." class="w-full px-3 py-2 rounded-xl bg-white/10 text-xs text-white"></textarea>
+            <button onclick="addNote()" class="w-full py-2 rounded-xl bg-[#ff9f0a] text-black text-xs font-semibold cursor-pointer">Добавить заметку</button>
+          </div>
+          <div class="space-y-2">
+            ${state.notes.map(n => `
+              <div class="ios-card p-3 flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold">${n.title}</div>
+                  <div class="text-[11px] text-[var(--text-secondary)] mt-0.5">${n.body}</div>
+                </div>
+                <button onclick="deleteNote(${n.id})" class="text-xs text-red-400 cursor-pointer shrink-0">✕</button>
+              </div>
+            `).join('')}
+          </div>`;
+        return;
+      }
+
+      if (appId === 'camera') {
+        titleEl.textContent = 'Камера';
+        bodyEl.innerHTML = `
+          <div class="rounded-3xl overflow-hidden bg-neutral-900 relative aspect-[3/4] flex items-center justify-center">
+            <video id="camVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+            <button onclick="capturePhoto()" class="absolute bottom-5 w-16 h-16 rounded-full border-4 border-white bg-white/25 cursor-pointer"></button>
+          </div>
+          ${state.photos.length ? `
+            <div class="grid grid-cols-3 gap-2 mt-3">
+              ${state.photos.slice(0, 6).map(src => `<img src="${src}" class="w-full h-24 object-cover rounded-xl" alt="" />`).join('')}
+            </div>` : ''}`;
+        return;
+      }
+
+      if (appId === 'messages') {
+        titleEl.textContent = 'Сообщения';
+        bodyEl.innerHTML = `
+          <div class="space-y-2 mb-4">
+            ${state.messages.map(m => `
+              <div class="flex ${m.mine ? 'justify-end' : 'justify-start'}">
+                <div class="max-w-[78%] px-3.5 py-2 rounded-2xl text-xs ${m.mine ? 'bg-[#0a84ff] text-white' : 'bg-[#1c1c1e] text-white'}">
+                  <div class="text-[10px] opacity-65 mb-0.5">${m.sender}</div>
+                  <div>${m.text}</div>
+                </div>
+              </div>`).join('')}
+          </div>
+          <form onsubmit="event.preventDefault(); const inp = document.getElementById('msgInput'); const v = inp.value.trim(); if(!v) return; state.messages.push({ sender: 'me', text: v, mine: true }); inp.value = ''; renderAppContent('messages');" class="flex gap-2">
+            <input id="msgInput" type="text" placeholder="Сообщение..." class="flex-1 px-3.5 py-2.5 rounded-full bg-[#1c1c1e] text-xs text-white border border-white/10" />
+            <button type="submit" class="px-4 py-2.5 rounded-full bg-[#0a84ff] text-xs font-semibold cursor-pointer">➤</button>
+          </form>`;
+        return;
+      }
+
+      if (appId === 'look') {
+        titleEl.textContent = 'nubl-look';
+        const fonts = [['display', 'Display'], ['mono', 'Mono'], ['rounded', 'Rounded'], ['condensed', 'Condensed'], ['serif', 'Serif']];
+        const effects = [['slide', 'Сдвиг'], ['cube', 'Куб'], ['fade', 'Fade'], ['stack', 'Стек'], ['zoom', 'Зум']];
+        const shapes = [['squircle', 'Squircle'], ['rounded', 'Мягкий'], ['circle', 'Круг'], ['soft', 'Квадрат']];
+        bodyEl.innerHTML = `
+          <div class="ios-group-title">Локскрин: шрифт и стиль</div>
+          <div class="ios-card p-3 space-y-2.5">
+            <div class="flex flex-wrap gap-1.5">
+              ${fonts.map(([k, l]) => `<button onclick="state.clockFont='${k}'; persistState(); applyLockClockStyle(); renderAppContent('look');" class="chip-btn ${state.clockFont === k ? 'active' : ''}">${l}</button>`).join('')}
+            </div>
+            <div class="flex items-center justify-between text-xs">
+              <span>Выравнивание</span>
+              <div class="flex gap-1.5">
+                <button onclick="state.clockAlign='left'; persistState(); applyLockClockStyle(); renderAppContent('look');" class="chip-btn ${state.clockAlign === 'left' ? 'active' : ''}">Слева</button>
+                <button onclick="state.clockAlign='center'; persistState(); applyLockClockStyle(); renderAppContent('look');" class="chip-btn ${state.clockAlign === 'center' ? 'active' : ''}">Центр</button>
+              </div>
+            </div>
+            <div class="flex items-center justify-between text-xs">
+              <span>Первая цифра красная</span>
+              <label class="ios-switch"><input type="checkbox" ${state.clockRedFirst ? 'checked' : ''} onchange="state.clockRedFirst=this.checked; persistState(); updateClocks(); renderAppContent('look');" /><span class="ios-slider"></span></label>
+            </div>
+            <div class="flex items-center justify-between text-xs">
+              <span>Показывать дату</span>
+              <label class="ios-switch"><input type="checkbox" ${state.showLockDate ? 'checked' : ''} onchange="state.showLockDate=this.checked; persistState(); applyLockClockStyle(); renderAppContent('look');" /><span class="ios-slider"></span></label>
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs"><span>Размер часов</span><span>${state.clockSize}px</span></div>
+              <input type="range" min="52" max="98" value="${state.clockSize}" oninput="state.clockSize=Number(this.value); persistState(); applyLockClockStyle(); renderAppContent('look');" class="w-full" />
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs"><span>Затемнение локскрина</span><span>${Math.round(state.lockTint * 100)}%</span></div>
+              <input type="range" min="0" max="70" value="${Math.round(state.lockTint * 100)}" oninput="state.lockTint=Number(this.value)/100; persistState(); applyLockClockStyle(); renderAppContent('look');" class="w-full" />
+            </div>
+          </div>
+
+          <div class="ios-group-title">Рабочий стол: перелистывание и иконки</div>
+          <div class="ios-card p-3 space-y-2.5">
+            <div class="text-xs text-[var(--text-secondary)]">Эффект перелистывания</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${effects.map(([k, l]) => `<button onclick="setPageEffect('${k}')" class="chip-btn ${state.pageEffect === k ? 'active' : ''}">${l}</button>`).join('')}
+            </div>
+            <div class="text-xs text-[var(--text-secondary)]">Форма иконок</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${shapes.map(([k, l]) => `<button onclick="setIconShape('${k}')" class="chip-btn ${state.iconShape === k ? 'active' : ''}">${l}</button>`).join('')}
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs"><span>Размер иконок</span><span>${state.iconSize}px</span></div>
+              <input type="range" min="48" max="68" value="${state.iconSize}" oninput="state.iconSize=Number(this.value); persistState(); applyDesktopStyle(); renderAppContent('look');" class="w-full" />
+            </div>
+          </div>
+
+          <div class="ios-group-title">Виджеты на хоумскрине</div>
+          <div class="mi-card">
+            ${[['opClock', 'Часы (без фона)'], ['weather', 'Фейк-погода (квадрат)'], ['notes', 'Заметки (квадрат)']].map(([key, label]) => {
+              const cfg = state.widgets[key];
+              return `
+                <div class="mi-row" onclick="state.widgets.${key}.enabled=!state.widgets.${key}.enabled; persistState(); renderWidgets(); renderAppContent('look');">
+                  <span class="mi-row-label">${label}</span>
+                  <div class="flex items-center gap-2" onclick="event.stopPropagation()">
+                    <button onclick="state.widgets.${key}.page = state.widgets.${key}.page === 0 ? 1 : 0; persistState(); renderWidgets(); renderAppContent('look');" class="chip-btn">Стр ${cfg.page + 1}</button>
+                    <label class="ios-switch"><input type="checkbox" ${cfg.enabled ? 'checked' : ''} onchange="state.widgets.${key}.enabled=this.checked; persistState(); renderWidgets(); renderAppContent('look');" /><span class="ios-slider"></span></label>
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>
+
+          <div class="ios-group-title">Обои и корпус</div>
+          <div class="mi-card">
+            <div class="mi-row" onclick="state.customMobileWallpaper = null; applyWallpaper(0); renderAppContent('look');">
+              <span class="mi-row-label">Slate</span>
+              <span class="text-xs text-[var(--accent)]">${!state.customMobileWallpaper && state.wallpaperIndex === 0 ? 'Активно' : ''}</span>
+            </div>
+            <div class="mi-row" onclick="state.customMobileWallpaper = null; applyWallpaper(1); renderAppContent('look');">
+              <span class="mi-row-label">Alpine</span>
+              <span class="text-xs text-[var(--accent)]">${!state.customMobileWallpaper && state.wallpaperIndex === 1 ? 'Активно' : ''}</span>
+            </div>
+            <label class="mi-row">
+              <span class="mi-row-label">Обои экрана</span>
+              <span class="text-xs text-[var(--accent)] font-semibold">Выбрать</span>
+              <input type="file" accept="image/*" class="hidden" onchange="setCustomWallpaper(this.files[0], 'mobile')" />
+            </label>
+            <label class="mi-row">
+              <span class="mi-row-label">Обои nubl desk</span>
+              <span class="text-xs text-[var(--accent)] font-semibold">Выбрать</span>
+              <input type="file" accept="image/*" class="hidden" onchange="setCustomWallpaper(this.files[0], 'desk')" />
+            </label>
+            <div class="mi-row">
+              <span class="mi-row-label">Цвет рамки</span>
+              <div class="flex gap-2">
+                <button onclick="setBezelColor('#4a4845')" class="w-6 h-6 rounded-full bg-[#4a4845] border border-white/25 cursor-pointer"></button>
+                <button onclick="setBezelColor('#1c1c1e')" class="w-6 h-6 rounded-full bg-[#1c1c1e] border border-white/25 cursor-pointer"></button>
+                <button onclick="setBezelColor('#d2cec7')" class="w-6 h-6 rounded-full bg-[#d2cec7] border border-white/25 cursor-pointer"></button>
+              </div>
+            </div>
+            <div class="mi-row" onclick="setFullscreenMode(!state.fullscreenMode)">
+              <span class="mi-row-label">Полный экран</span>
+              <label class="ios-switch" onclick="event.stopPropagation()">
+                <input type="checkbox" ${state.fullscreenMode ? 'checked' : ''} onchange="setFullscreenMode(this.checked)" />
+                <span class="ios-slider"></span>
+              </label>
+            </div>
+            <div class="mi-row" onclick="resetSavedLayout()">
+              <span class="mi-row-label text-red-400">Сбросить раскладку и стиль</span>
+              <span class="mi-chevron">›</span>
+            </div>
+            <div class="mi-row" onclick="closeApp(); startBootSequence();">
+              <span class="mi-row-label text-[var(--accent)]">Перезагрузить</span>
+              <span class="mi-chevron">›</span>
+            </div>
+          </div>`;
+        return;
+      }
+
       if (appId === 'phone') {
         titleEl.textContent = 'Телефон';
         bodyEl.innerHTML = `
-          <div class="ios-card p-5 text-center space-y-4">
-            <div class="text-2xl font-bold font-mono min-h-[36px] tracking-wider">${state.dialNumber || '—'}</div>
-            <div class="grid grid-cols-3 gap-3 max-w-[240px] mx-auto">
-              ${['1','2','3','4','5','6','7','8','9','*','0','#'].map(d => `<button onclick="state.dialNumber += '${d}'; renderAppContent('phone');" class="h-12 rounded-full bg-white/10 text-lg font-semibold cursor-pointer">${d}</button>`).join('')}
+          <div class="ios-card p-4 text-center space-y-3">
+            <div class="text-2xl font-bold font-mono min-h-[34px] tracking-wider">${state.dialNumber || '—'}</div>
+            <div class="grid grid-cols-3 gap-2.5 max-w-[240px] mx-auto">
+              ${['1','2','3','4','5','6','7','8','9','*','0','#'].map(d => `<button onclick="state.dialNumber += '${d}'; renderAppContent('phone');" class="h-11 rounded-full bg-white/10 text-lg font-semibold cursor-pointer">${d}</button>`).join('')}
             </div>
-            <div class="flex justify-center gap-4 pt-2">
+            <div class="flex justify-center gap-4 pt-1">
               <button onclick="state.dialNumber = state.dialNumber.slice(0, -1); renderAppContent('phone');" class="px-4 py-2 rounded-full bg-white/15 text-xs font-semibold cursor-pointer">⌫</button>
-              <button onclick="state.dialNumber = ''; renderAppContent('phone');" class="px-6 py-2 rounded-full bg-[#34c759] text-white text-sm font-semibold cursor-pointer">✆ Вызов</button>
+              <button onclick="if(state.dialNumber){ state.callHistory.unshift({ caller: 'Номер', number: state.dialNumber, status: 'Исходящий', time: lastTimeStr, fake: false }); state.dialNumber=''; persistState(); renderAppContent('phone'); }" class="px-6 py-2 rounded-full bg-[#34c759] text-white text-sm font-semibold cursor-pointer">Вызов</button>
             </div>
+          </div>
+          <div class="ios-group-title">История звонков</div>
+          <div class="ios-card">
+            ${state.callHistory.map(c => `
+              <div class="ios-row">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold truncate">${c.caller}</div>
+                  <div class="text-[11px] text-[var(--text-secondary)] font-mono">${c.number}</div>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="text-[11px] ${c.fake ? 'text-emerald-400' : 'text-[var(--text-secondary)]'}">${c.status}</div>
+                  <div class="text-[10px] text-neutral-500 font-mono">${c.time}</div>
+                </div>
+              </div>
+            `).join('')}
           </div>`;
         return;
       }
@@ -1659,23 +2554,19 @@
         bodyEl.innerHTML = `
           <div class="ios-card p-4 space-y-3">
             <div class="flex items-center justify-between">
-              <div><div class="text-sm font-bold">${cur ? cur.name : 'Аудио не выбрано'}</div><div class="text-xs text-[var(--text-secondary)]">${cur ? cur.fileName : 'Импортируйте треки с устройства'}</div></div>
+              <div class="text-sm font-bold truncate">${cur ? cur.name : 'Нет треков'}</div>
               <label class="px-3 py-1.5 rounded-xl bg-[#ff2d55] text-white text-xs font-semibold cursor-pointer">+ Файл<input type="file" accept="audio/*" multiple class="hidden" onchange="importLocalAudio(this.files)" /></label>
             </div>
-            <div class="space-y-1">
-              <input id="musicSeekBar" type="range" min="0" max="100" value="${pct}" oninput="seekTrack(this.value)" class="w-full" />
-              <div class="flex justify-between text-[11px] font-mono text-[var(--text-secondary)]"><span id="musicCurTime">${formatSeconds(state.trackProgress)}</span><span id="musicDurTime">${formatSeconds(state.trackDuration)}</span></div>
-            </div>
+            <input id="musicSeekBar" type="range" min="0" max="100" value="${pct}" oninput="seekTrack(this.value)" class="w-full" />
+            <div class="flex justify-between text-[11px] font-mono text-[var(--text-secondary)]"><span id="musicCurTime">${formatSeconds(state.trackProgress)}</span><span id="musicDurTime">${formatSeconds(state.trackDuration)}</span></div>
             <div class="flex items-center justify-center gap-4 pt-1">
               <button onclick="prevTrack()" class="px-3 py-2 rounded-xl bg-white/10 text-sm cursor-pointer">⏮</button>
-              <button onclick="togglePlayPause()" class="px-5 py-2 rounded-xl bg-[#ff2d55] text-white text-sm font-semibold cursor-pointer">${state.isPlaying ? '⏸ Пауза' : '▶ Играть'}</button>
+              <button onclick="togglePlayPause()" class="px-5 py-2 rounded-xl bg-[#ff2d55] text-white text-sm font-semibold cursor-pointer">${state.isPlaying ? 'Пауза' : 'Играть'}</button>
               <button onclick="nextTrack()" class="px-3 py-2 rounded-xl bg-white/10 text-sm cursor-pointer">⏭</button>
             </div>
           </div>
-          <div class="ios-group-title">Библиотека (${state.tracks.length})</div>
           <div class="ios-card">
-            ${state.tracks.length === 0 ? `<div class="p-4 text-xs text-[var(--text-secondary)]">Список пуст. Нажмите «+ Файл».</div>` :
-              state.tracks.map((t, idx) => `<div onclick="playTrack(${idx})" class="ios-row cursor-pointer"><div class="min-w-0"><div class="text-xs font-semibold truncate ${idx === state.currentTrackIndex ? 'text-[#ff2d55]' : ''}">${t.name}</div><div class="text-[11px] text-[var(--text-secondary)]">${t.type}</div></div><span class="text-xs">${idx === state.currentTrackIndex && state.isPlaying ? '♫' : '▶'}</span></div>`).join('')}
+            ${state.tracks.map((t, idx) => `<div onclick="playTrack(${idx})" class="ios-row cursor-pointer"><div class="text-xs font-semibold truncate ${idx === state.currentTrackIndex ? 'text-[#ff2d55]' : ''}">${t.name}</div><span class="text-xs">${idx === state.currentTrackIndex && state.isPlaying ? '♫' : '▶'}</span></div>`).join('')}
           </div>`;
         return;
       }
@@ -1687,55 +2578,20 @@
             ${state.termHistory.map((line) => `<div>${line}</div>`).join('')}
           </div>
           <form onsubmit="event.preventDefault(); const inp = document.getElementById('termInput'); runTermCommand(inp.value); inp.value='';" class="mt-3 flex gap-2">
-            <input id="termInput" type="text" placeholder="uname -a, neofetch, ls, free -h..." class="flex-1 px-3 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--separator)] text-xs font-mono text-white" />
+            <input id="termInput" type="text" placeholder="Команда..." class="flex-1 px-3 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--separator)] text-xs font-mono text-white" />
             <button type="submit" class="px-3.5 py-2 rounded-xl bg-[#007aff] text-white text-xs font-semibold cursor-pointer">↵</button>
           </form>`;
-        return;
-      }
-
-      if (appId === 'breaker') {
-        titleEl.textContent = 'nubl-breaker';
-        bodyEl.innerHTML = `
-          <div class="ios-card p-4 space-y-4">
-            <div class="flex items-center gap-3">
-              <img src="${ICONS.breaker}" class="w-12 h-12 rounded-xl object-cover bg-white/10" alt="breaker" />
-              <div>
-                <div class="text-base font-bold">nubl-breaker</div>
-                <div class="text-xs text-[var(--text-secondary)]">${state.breakerReady ? 'Активен' : 'Не активирован'}</div>
-              </div>
-            </div>
-            <div class="text-xs text-neutral-300 leading-relaxed">
-              При активации в течение 3 секунд пойдут чёрные логи, после чего устройство перезагрузится.
-            </div>
-            <button onclick="activateBreakerFromApp()" class="w-full py-3 rounded-xl bg-white text-black text-xs font-semibold cursor-pointer">
-              Активировать
-            </button>
-          </div>`;
         return;
       }
 
       if (appId === 'sideloader') {
         titleEl.textContent = 'nubl sideloader';
         bodyEl.innerHTML = `
-          <div class="ios-card p-3 mb-3 flex items-center justify-between">
-            <div class="flex items-center gap-2.5">
-              <img src="${ICONS.sideloader}" class="w-9 h-9 rounded-lg object-cover" alt="sideloader" />
-              <div>
-                <div class="text-xs font-bold">nubl sideloader</div>
-                <div class="text-[10px] text-[var(--text-secondary)]">exec</div>
-              </div>
-            </div>
-            <div class="flex gap-1.5">
-              <button onclick="runSideloaderExec('id')" class="px-2 py-1 rounded bg-white/10 text-[10px] font-mono cursor-pointer">id</button>
-              <button onclick="runSideloaderExec('getprop')" class="px-2 py-1 rounded bg-white/10 text-[10px] font-mono cursor-pointer">getprop</button>
-              <button onclick="runSideloaderExec('dmesg')" class="px-2 py-1 rounded bg-white/10 text-[10px] font-mono cursor-pointer">dmesg</button>
-            </div>
-          </div>
           <div class="rounded-2xl bg-[#0b0f14] border border-white/10 text-cyan-300 font-mono text-[11px] p-3.5 space-y-1.5 min-h-[240px]">
             ${state.sideloaderLog.map((line) => `<div>${line}</div>`).join('')}
           </div>
           <form onsubmit="event.preventDefault(); const inp = document.getElementById('slInput'); runSideloaderExec(inp.value); inp.value='';" class="mt-3 flex gap-2">
-            <input id="slInput" type="text" placeholder="Команда для выполнения..." class="flex-1 px-3 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--separator)] text-xs font-mono text-white" />
+            <input id="slInput" type="text" placeholder="Команда..." class="flex-1 px-3 py-2 rounded-xl bg-[var(--bg-elevated)] border border-[var(--separator)] text-xs font-mono text-white" />
             <button type="submit" class="px-3.5 py-2 rounded-xl bg-[#0a84ff] text-white text-xs font-semibold cursor-pointer">Exec</button>
           </form>`;
         return;
@@ -1744,35 +2600,21 @@
       if (appId === 'pkghub') {
         titleEl.textContent = 'Pkg Hub';
         bodyEl.innerHTML = `
-          <div class="ios-card p-3.5 mb-3 text-xs text-[var(--text-secondary)] leading-relaxed">
-            Активируйте <span class="text-white font-semibold">nubl-breaker</span>, чтобы открыть <span class="text-white font-semibold">nubl sideloader</span>.
-          </div>
           <div class="ios-card">
             ${state.packages.map((pkg, idx) => {
               const locked = pkg.requiresBreaker && !state.breakerReady && !pkg.installed;
               return `
-                <div class="ios-row items-start">
-                  <div class="flex items-start gap-3 min-w-0">
-                    <div class="w-10 h-10 rounded-xl flex items-center justify-center overflow-hidden shrink-0" style="background:${pkg.color};">
-                      ${renderIconContent(pkg)}
-                    </div>
+                <div class="ios-row items-center">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-xl flex items-center justify-center overflow-hidden shrink-0" style="background:${pkg.color};">${renderIconContent(pkg)}</div>
                     <div class="min-w-0">
                       <div class="text-xs font-bold">${pkg.name}</div>
-                      <div class="text-[10px] text-[var(--text-secondary)]">${pkg.pkgFile} • ${pkg.layer}</div>
-                      <div class="text-[11px] text-neutral-400 mt-0.5">${pkg.desc}</div>
+                      <div class="text-[10px] text-[var(--text-secondary)]">${pkg.pkgFile}</div>
                     </div>
                   </div>
                   <button onclick="downloadAndInstallPackage(${idx})" ${locked ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl text-xs font-semibold shrink-0 cursor-pointer ${
-                    pkg.installed
-                      ? 'bg-white/15 text-white'
-                      : locked
-                        ? 'bg-white/5 text-neutral-500 cursor-not-allowed'
-                        : pkg.id === 'breaker'
-                          ? 'bg-white text-black'
-                          : 'bg-[#34c759] text-white'
-                  }">
-                    ${pkg.installed ? 'Удалить' : locked ? 'Недоступно' : pkg.id === 'breaker' ? 'Открыть' : 'Скачать'}
-                  </button>
+                    pkg.installed ? 'bg-white/15 text-white' : locked ? 'bg-white/5 text-neutral-500 cursor-not-allowed' : pkg.id === 'breaker' ? 'bg-white text-black' : 'bg-[#34c759] text-white'
+                  }">${pkg.installed ? 'Удалить' : locked ? 'Нужен breaker' : 'Скачать'}</button>
                 </div>`;
             }).join('')}
           </div>`;
@@ -1783,65 +2625,59 @@
         titleEl.textContent = 'Ядро nubl';
         bodyEl.innerHTML = `
           <div class="ios-card">
-            <div class="ios-row"><span class="text-xs">Версия ядра</span><span class="text-xs font-mono">4.9.337-nubl-arm64</span></div>
+            <div class="ios-row"><span class="text-xs">Ядро</span><span class="text-xs font-mono">4.9.337-nubl-arm64</span></div>
             <div class="ios-row"><span class="text-xs">Binder</span><span class="text-xs text-green-500">Активен</span></div>
-            <div class="ios-row"><span class="text-xs">Композитор</span><span class="text-xs">Wayland Spring FLIP</span></div>
           </div>`;
         return;
       }
 
       if (appId.startsWith('pkg_')) {
         const pkg = state.packages.find(p => p.appId === appId);
-        titleEl.textContent = pkg ? pkg.name : 'Приложение';
+        titleEl.textContent = pkg ? pkg.name : appId;
+        bodyEl.innerHTML = `<div class="ios-card p-6 text-center text-lg font-bold">${pkg ? pkg.name : appId}</div>`;
+        return;
+      }
+
+      if (state.settingsSubpage === 'weather') {
+        const w = state.widgets.weather;
+        titleEl.textContent = 'Фейк-погода';
         bodyEl.innerHTML = `
-          <div class="ios-card p-5 text-center space-y-2">
-            <div class="text-lg font-bold">${pkg ? pkg.name : appId}</div>
-            <div class="text-xs text-[var(--text-secondary)]">Установлено через Pkg Hub.</div>
+          <div class="ios-card p-4 space-y-3">
+            <div class="space-y-1">
+              <div class="text-xs text-[var(--text-secondary)]">Город</div>
+              <input id="wCity" type="text" value="${w.city}" oninput="state.widgets.weather.city=this.value; persistState(); renderWidgets();" class="w-full px-3 py-2 rounded-xl bg-white/10 text-xs text-white" />
+            </div>
+            <div class="space-y-1">
+              <div class="flex justify-between text-xs"><span>Температура</span><span>${w.temp}°C</span></div>
+              <input type="range" min="-25" max="45" value="${w.temp}" oninput="state.widgets.weather.temp=Number(this.value); persistState(); renderWidgets(); renderAppContent('settings');" class="w-full" />
+            </div>
+            <div class="flex gap-2">
+              ${Object.entries(WEATHER_META).map(([k, m]) => `
+                <button onclick="state.widgets.weather.condition='${k}'; persistState(); renderWidgets(); renderAppContent('settings');" class="chip-btn flex-1 ${w.condition === k ? 'active' : ''}">${m.icon} ${m.label}</button>
+              `).join('')}
+            </div>
           </div>`;
         return;
       }
 
       if (state.settingsSubpage === 'about') {
-        titleEl.textContent = 'О системе';
+        titleEl.textContent = 'nubl OS';
         bodyEl.innerHTML = `
-          <div class="about-hero">
-            <div class="text-3xl font-bold tracking-tight">nubl OS</div>
-            <div class="text-sm opacity-85 mt-1">Кастомная прошивка для мобильных устройств</div>
-            <div class="text-[11px] opacity-70 mt-2">Сборка 1.0.0.NUBL.D20</div>
-          </div>
-
+          <div class="about-hero"><div class="text-3xl font-bold">nubl OS</div><div class="text-[11px] opacity-70 mt-2">1.0.0.NUBL.D20</div></div>
           <div class="dark-bg-wrap">
-            <div class="about-pill-row" onclick="openSettingsSub('device')">
-              <span class="text-sm">Характеристики</span>
-              <span class="text-sm opacity-85">›</span>
-            </div>
-            <div class="about-pill-row">
-              <span class="text-sm">Версия ядра</span>
-              <span class="text-xs font-mono opacity-85">4.9.337-nubl-arm64</span>
-            </div>
-          </div>
-        `;
+            <div class="about-pill-row" onclick="openSettingsSub('device')"><span>OnePlus 6 (A6003)</span><span>›</span></div>
+            <div class="about-pill-row"><span class="text-xs font-mono">4.9.337-nubl-arm64</span></div>
+          </div>`;
         return;
       }
 
       if (state.settingsSubpage === 'device') {
         titleEl.textContent = 'Характеристики';
         bodyEl.innerHTML = `
-          <div class="ios-group-title">Устройство</div>
           <div class="mi-card">
-            <div class="mi-row"><span class="mi-row-label">Модель</span><span class="mi-row-right">OnePlus 6 (A6003)</span></div>
-            <div class="mi-row"><span class="mi-row-label">Процессор</span><span class="mi-row-right">Snapdragon 845 (8 ядер)</span></div>
-            <div class="mi-row"><span class="mi-row-label">Графика</span><span class="mi-row-right">Adreno 630</span></div>
-            <div class="mi-row"><span class="mi-row-label">Память</span><span class="mi-row-right">8 ГБ LPDDR4X / 128 ГБ UFS</span></div>
-            <div class="mi-row"><span class="mi-row-label">Дисплей</span><span class="mi-row-right">6.28" Optic AMOLED (шлейф снизу)</span></div>
-            <div class="mi-row"><span class="mi-row-label">Аккумулятор</span><span class="mi-row-right">3300 мА·ч</span></div>
-          </div>
-          <div class="ios-group-title">Прошивка nubl OS</div>
-          <div class="mi-card">
-            <div class="mi-row"><span class="mi-row-label">Сборка</span><span class="mi-row-right">1.0.0.NUBL.D20</span></div>
-            <div class="mi-row"><span class="mi-row-label">Ядро</span><span class="mi-row-right">4.9.337-nubl-arm64</span></div>
-            <div class="mi-row"><span class="mi-row-label">Аудиостек</span><span class="mi-row-right">PipeWire</span></div>
-            <div class="mi-row"><span class="mi-row-label">Совместимость APK</span><span class="mi-row-right">Waydroid</span></div>
+            <div class="mi-row"><span class="mi-row-label">Процессор</span><span class="mi-row-right">Snapdragon 845</span></div>
+            <div class="mi-row"><span class="mi-row-label">Память</span><span class="mi-row-right">8 ГБ</span></div>
+            <div class="mi-row"><span class="mi-row-label">Дисплей</span><span class="mi-row-right">AMOLED</span></div>
           </div>`;
         return;
       }
@@ -1851,23 +2687,12 @@
         bodyEl.innerHTML = `
           <div class="mi-card">
             <div class="mi-row" onclick="toggleWifi()">
-              <span class="mi-row-label">ᯤ Wi-Fi</span>
-              <label class="ios-switch" onclick="event.stopPropagation()">
-                <input type="checkbox" ${state.wifiEnabled ? 'checked' : ''} onchange="toggleWifi()" />
-                <span class="ios-slider"></span>
-              </label>
+              <span class="mi-row-label">Wi-Fi</span>
+              <label class="ios-switch" onclick="event.stopPropagation()"><input type="checkbox" ${state.wifiEnabled ? 'checked' : ''} onchange="toggleWifi()" /><span class="ios-slider"></span></label>
             </div>
           </div>
-          <div class="ios-group-title">Доступные сети</div>
           <div class="mi-card">
-            ${state.wifiNetworks.map(net => `
-              <div class="mi-row" onclick="connectWifi('${net.ssid}')">
-                <div>
-                  <div class="mi-row-label">ᯤ ${net.ssid}</div>
-                  <div class="text-xs text-[var(--text-secondary)]">${net.secured ? 'WPA3' : 'Открытая'} • ${net.signal}</div>
-                </div>
-                <span class="text-xs font-semibold text-[var(--accent)]">${state.wifiEnabled && state.connectedWifi === net.ssid ? 'Подключено' : ''}</span>
-              </div>`).join('')}
+            ${state.wifiNetworks.map(net => `<div class="mi-row" onclick="connectWifi('${net.ssid}')"><span class="mi-row-label">${net.ssid}</span><span class="text-xs text-[var(--accent)]">${state.wifiEnabled && state.connectedWifi === net.ssid ? 'Подключено' : net.signal}</span></div>`).join('')}
           </div>`;
         return;
       }
@@ -1877,73 +2702,12 @@
         bodyEl.innerHTML = `
           <div class="mi-card">
             <div class="mi-row" onclick="toggleBluetooth()">
-              <span class="mi-row-label">ᛒ Bluetooth</span>
-              <label class="ios-switch" onclick="event.stopPropagation()">
-                <input type="checkbox" ${state.btEnabled ? 'checked' : ''} onchange="toggleBluetooth()" />
-                <span class="ios-slider"></span>
-              </label>
-            </div>
-          </div>
-          <div class="ios-group-title">Устройства</div>
-          <div class="mi-card">
-            ${state.btDevices.map((dev, idx) => `
-              <div class="mi-row" onclick="toggleBtDevice(${idx})">
-                <div>
-                  <div class="mi-row-label">ᛒ ${dev.name}</div>
-                  <div class="text-xs text-[var(--text-secondary)]">${dev.type}</div>
-                </div>
-                <span class="text-xs font-semibold text-[var(--accent)]">${state.btEnabled && dev.connected ? 'Подключено' : 'Подключить'}</span>
-              </div>`).join('')}
-          </div>`;
-        return;
-      }
-
-      if (state.settingsSubpage === 'personalisation') {
-        titleEl.textContent = 'Персонализация';
-        bodyEl.innerHTML = `
-          <div class="mi-card">
-            <div class="mi-row">
-              <span class="mi-row-label">Тема интерфейса</span>
-              <span class="text-xs text-[var(--text-secondary)]">Только тёмная</span>
-            </div>
-            <div class="mi-row">
-              <span class="mi-row-label">Цвет рамки</span>
-              <div class="flex gap-2">
-                <button onclick="setBezelColor('#4a4845')" class="w-5 h-5 rounded-full bg-[#4a4845] border border-white/20 cursor-pointer"></button>
-                <button onclick="setBezelColor('#1c1c1e')" class="w-5 h-5 rounded-full bg-[#1c1c1e] border border-white/20 cursor-pointer"></button>
-                <button onclick="setBezelColor('#d2cec7')" class="w-5 h-5 rounded-full bg-[#d2cec7] border border-white/20 cursor-pointer"></button>
-              </div>
-            </div>
-          </div>
-          <div class="ios-group-title">Обои и сетка (localStorage)</div>
-          <div class="mi-card">
-            <label class="mi-row">
-              <span class="mi-row-label">Обои мобильного режима</span>
-              <span class="text-xs text-[var(--accent)] font-semibold">Выбрать</span>
-              <input type="file" accept="image/*" class="hidden" onchange="setCustomWallpaper(this.files[0], 'mobile')" />
-            </label>
-            <label class="mi-row">
-              <span class="mi-row-label">Обои nubl desk (DE)</span>
-              <span class="text-xs text-[var(--accent)] font-semibold">Выбрать</span>
-              <input type="file" accept="image/*" class="hidden" onchange="setCustomWallpaper(this.files[0], 'desk')" />
-            </label>
-            <div class="mi-row" onclick="resetSavedLayout()">
-              <span class="mi-row-label text-red-400">Сбросить раскладку и обои</span>
-              <span class="mi-chevron">›</span>
+              <span class="mi-row-label">Bluetooth</span>
+              <label class="ios-switch" onclick="event.stopPropagation()"><input type="checkbox" ${state.btEnabled ? 'checked' : ''} onchange="toggleBluetooth()" /><span class="ios-slider"></span></label>
             </div>
           </div>
           <div class="mi-card">
-            <div class="mi-row" onclick="setFullscreenMode(!state.fullscreenMode)">
-              <span class="mi-row-label">Полноэкранный режим</span>
-              <label class="ios-switch" onclick="event.stopPropagation()">
-                <input type="checkbox" ${state.fullscreenMode ? 'checked' : ''} onchange="setFullscreenMode(this.checked)" />
-                <span class="ios-slider"></span>
-              </label>
-            </div>
-            <div class="mi-row" onclick="closeApp(); startBootSequence();">
-              <span class="mi-row-label text-[var(--accent)]">↻ Перезагрузить с логами ядра</span>
-              <span class="mi-chevron">›</span>
-            </div>
+            ${state.btDevices.map((dev, idx) => `<div class="mi-row" onclick="toggleBtDevice(${idx})"><span class="mi-row-label">${dev.name}</span><span class="text-xs text-[var(--accent)]">${state.btEnabled && dev.connected ? 'Подключено' : 'Подключить'}</span></div>`).join('')}
           </div>`;
         return;
       }
@@ -1951,102 +2715,49 @@
       titleEl.textContent = '';
       bodyEl.innerHTML = `
         <div class="mi-title">Настройки</div>
-        <div class="mi-search"><span>⌕</span><span>Поиск настроек</span></div>
-
         <div class="mi-card">
-          <div class="mi-row" onclick="openSettingsSub('about')">
-            <div class="mi-row-left">
-              <div class="mi-icon" style="background:#3a4fb8;">◉</div>
-              <span class="mi-row-label">О nubl OS</span>
-            </div>
-            <span class="mi-chevron">›</span>
-          </div>
-          <div class="mi-row" onclick="openSettingsSub('device')">
-            <div class="mi-row-left">
-              <div class="mi-icon" style="background:#8e8e93;">▣</div>
-              <span class="mi-row-label">Характеристики</span>
-            </div>
-            <span class="mi-chevron">›</span>
-          </div>
+          <div class="mi-row" onclick="openSettingsSub('about')"><div class="mi-row-left"><div class="mi-icon" style="background:#3a4fb8;">◉</div><span class="mi-row-label">О системе</span></div><span class="mi-chevron">›</span></div>
+          <div class="mi-row" onclick="openSettingsSub('device')"><div class="mi-row-left"><div class="mi-icon" style="background:#8e8e93;">▣</div><span class="mi-row-label">Характеристики</span></div><span class="mi-chevron">›</span></div>
         </div>
-
         <div class="mi-card">
-          <div class="mi-row" onclick="openSettingsSub('wifi')">
-            <div class="mi-row-left">
-              <div class="mi-icon" style="background:#007aff;">ᯤ</div>
-              <span class="mi-row-label">WLAN</span>
-            </div>
-            <div class="mi-row-right"><span>${state.wifiEnabled ? state.connectedWifi : 'Выкл'}</span><span class="mi-chevron">›</span></div>
-          </div>
-          <div class="mi-row" onclick="openSettingsSub('bluetooth')">
-            <div class="mi-row-left">
-              <div class="mi-icon" style="background:#0a84ff;">ᛒ</div>
-              <span class="mi-row-label">Bluetooth</span>
-            </div>
-            <div class="mi-row-right"><span>${state.btEnabled ? 'Вкл' : 'Выкл'}</span><span class="mi-chevron">›</span></div>
-          </div>
-          <div class="mi-row">
-            <div class="mi-row-left">
-              <div class="mi-icon" style="background:#34c759;">⇅</div>
-              <span class="mi-row-label">Мобильная сеть</span>
-            </div>
-            <span class="mi-chevron">›</span>
-          </div>
-          <div class="mi-row">
-            <div class="mi-row-left">
-              <div class="mi-icon" style="background:#5856d6;">◎</div>
-              <span class="mi-row-label">Взаимодействие</span>
-            </div>
-            <span class="mi-chevron">›</span>
-          </div>
+          <div class="mi-row" onclick="openSettingsSub('wifi')"><div class="mi-row-left"><div class="mi-icon" style="background:#007aff;">ᯤ</div><span class="mi-row-label">WLAN</span></div><div class="mi-row-right"><span>${state.wifiEnabled ? state.connectedWifi : 'Выкл'}</span><span class="mi-chevron">›</span></div></div>
+          <div class="mi-row" onclick="openSettingsSub('bluetooth')"><div class="mi-row-left"><div class="mi-icon" style="background:#0a84ff;">ᛒ</div><span class="mi-row-label">Bluetooth</span></div><div class="mi-row-right"><span>${state.btEnabled ? 'Вкл' : 'Выкл'}</span><span class="mi-chevron">›</span></div></div>
         </div>
-
         <div class="mi-card">
-          <div class="mi-row" onclick="openSettingsSub('personalisation')">
-            <div class="mi-row-left">
-              <div class="mi-icon" style="background:#007aff;">◐</div>
-              <span class="mi-row-label">Персонализация</span>
-            </div>
-            <span class="mi-chevron">›</span>
-          </div>
-          <div class="mi-row" onclick="lockPhone(); setTimeout(openLockCustomizer, 450);">
-            <div class="mi-row-left">
-              <div class="mi-icon" style="background:#ff9500;">⌖</div>
-              <span class="mi-row-label">Экран блокировки</span>
-            </div>
-            <span class="mi-chevron">›</span>
-          </div>
-        </div>
-      `;
+          <div class="mi-row" onclick="openSettingsSub('weather')"><div class="mi-row-left"><div class="mi-icon" style="background:#0a84ff;">☁</div><span class="mi-row-label">Фейк-погода</span></div><div class="mi-row-right"><span>${state.widgets.weather.temp}°C</span><span class="mi-chevron">›</span></div></div>
+          <div class="mi-row" onclick="openApp('look')"><div class="mi-row-left"><div class="mi-icon" style="background:#1f2430;">${SVG_ICONS.look}</div><span class="mi-row-label">nubl-look</span></div><span class="mi-chevron">›</span></div>
+        </div>`;
     }
 
     function updateClocks() {
       const now = new Date();
       const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      ['sbClock', 'lsClock', 'gnomeClock'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.textContent = timeStr;
-      });
+      const sbClock = document.getElementById('sbClock');
+      const gnomeClock = document.getElementById('gnomeClock');
+      const lsClock = document.getElementById('lsClock');
+      if (sbClock) sbClock.textContent = timeStr;
+      if (gnomeClock) gnomeClock.textContent = timeStr;
+      if (lsClock) {
+        if (state.clockRedFirst) lsClock.innerHTML = `<span class="first-digit-red">${timeStr[0]}</span>${timeStr.slice(1)}`;
+        else lsClock.textContent = timeStr;
+      }
+      renderWidgets(timeStr);
     }
 
     window.addEventListener('DOMContentLoaded', () => {
       restoreState();
       setBezelColor(state.bezelColor);
-      updateLockClockStyle(state.clockSize, state.depthEnabled);
-      const sizeRange = document.getElementById('lsClockSizeRange');
-      const sizeVal = document.getElementById('lsClockSizeVal');
-      const depthToggle = document.getElementById('lsDepthToggle');
-      if (sizeRange) sizeRange.value = state.clockSize;
-      if (sizeVal) sizeVal.textContent = `${state.clockSize}px`;
-      if (depthToggle) depthToggle.checked = state.depthEnabled;
-
+      applyLockClockStyle();
       renderHomeGrids();
       renderNotifications();
-      setHomePage(state.homePage);
+      setHomePage(state.homePage, false);
       applyWallpaper(state.wallpaperIndex);
       applyDeskWallpaper();
       setupLockScreenGestures();
       setupDualShadeGestures();
+      setupPageSwipeAndLongPress();
+      initBatteryDetector();
+      initHardwarePowerDetector();
       updateStatusBadges();
       updateClocks();
       setInterval(updateClocks, 15000);
