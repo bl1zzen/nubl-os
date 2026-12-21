@@ -17,11 +17,13 @@
       --icon-size: 58px;
       --icon-radius: 16px;
       --ls-tint: 0.22;
-      --spring-ease: cubic-bezier(0.22, 1.15, 0.36, 1);
-      --close-ease: cubic-bezier(0.32, 0.72, 0, 1);
-      --anim-fast: 0.18s;
-      --anim-med: 0.28s;
-      --anim-slow: 0.38s;
+      --ease-ios-open: cubic-bezier(0.2, 0.9, 0.25, 1);
+      --ease-ios-close: cubic-bezier(0.32, 0.72, 0, 1);
+      --ease-out-lite: cubic-bezier(0.22, 1, 0.36, 1);
+      --dur-open: 340ms;
+      --dur-close: 290ms;
+      --dur-unlock: 340ms;
+      --dur-aod: 420ms;
     }
 
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
@@ -37,11 +39,11 @@
       position: relative; width: 392px; height: 844px; max-width: 96vw; max-height: 95vh;
       border-radius: 50px; background: var(--bezel-color); padding: 11px;
       box-shadow: 0 30px 90px rgba(0, 0, 0, 0.72), inset 0 0 0 1.5px rgba(255, 255, 255, 0.22);
-      transition: background var(--anim-med) ease, width var(--anim-med) ease, height var(--anim-med) ease, border-radius var(--anim-med) ease, padding var(--anim-med) ease;
+      transition: background 220ms ease, width 220ms ease, height 220ms ease, border-radius 220ms ease, padding 220ms ease;
     }
     .phone-screen {
       position: relative; width: 100%; height: 100%; border-radius: 40px;
-      overflow: hidden; background: #000000; transition: border-radius var(--anim-med) ease;
+      overflow: hidden; background: #000000; transition: border-radius 220ms ease;
     }
 
     body.fullscreen-os .phone-stage { padding: 0; }
@@ -52,7 +54,6 @@
     body.fullscreen-os .phone-screen { border-radius: 0; }
     body.fullscreen-os .hw-btn { display: none; }
     body.fullscreen-os #exitFullscreenBtn { display: none !important; }
-
     .exit-fs-chip { display: none !important; }
 
     .hw-btn { position: absolute; background: rgba(255, 255, 255, 0.16); border: none; cursor: pointer; }
@@ -66,7 +67,7 @@
       position: absolute; top: 0; left: 0; right: 0; height: 40px; padding: 0 18px;
       display: flex; align-items: center; justify-content: space-between;
       z-index: 100; pointer-events: auto; color: #ffffff; font-size: 12px; font-weight: 600;
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); transition: opacity var(--anim-fast) ease;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); transition: opacity 160ms ease;
     }
     .sb-zone-left { display: flex; align-items: center; gap: 6px; padding: 6px 10px 6px 0; cursor: pointer; }
     .sb-zone-right { display: flex; align-items: center; gap: 6px; padding: 6px 0 6px 10px; cursor: pointer; }
@@ -74,11 +75,11 @@
 
     .call-banner {
       position: absolute; top: 44px; left: 12px; right: 12px; z-index: 140;
-      background: rgba(18, 18, 22, 0.96); backdrop-filter: blur(20px);
+      background: rgba(18, 18, 22, 0.96);
       border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 24px;
-      padding: 12px 14px; color: #ffffff; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+      padding: 12px 14px; color: #ffffff;
       transform: translate3d(0, -140%, 0); opacity: 0; pointer-events: none;
-      transition: transform var(--anim-med) var(--spring-ease), opacity var(--anim-fast) ease;
+      transition: transform 240ms var(--ease-out-lite), opacity 150ms ease;
       will-change: transform, opacity;
     }
     .call-banner.open { transform: translate3d(0, 0, 0); opacity: 1; pointer-events: auto; }
@@ -87,7 +88,7 @@
       position: absolute; right: 10px; top: 185px; width: 6px; height: 112px;
       border-radius: 999px; background: rgba(255, 255, 255, 0.22); overflow: hidden;
       z-index: 120; opacity: 0; transform: translate3d(14px, 0, 0);
-      transition: transform var(--anim-fast) ease, opacity var(--anim-fast) ease; pointer-events: none;
+      transition: transform 150ms ease, opacity 150ms ease; pointer-events: none;
       will-change: transform, opacity;
     }
     .vol-pill.show { opacity: 1; transform: translate3d(0, 0, 0); }
@@ -96,7 +97,7 @@
     .boot-layer {
       position: absolute; inset: 0; z-index: 200; background: #000000;
       display: flex; flex-direction: column; align-items: center; justify-content: space-between;
-      padding: 68px 24px 44px; transition: opacity var(--anim-med) ease, visibility var(--anim-med) ease;
+      padding: 68px 24px 44px; transition: opacity 280ms ease, visibility 280ms ease;
     }
     .boot-layer.hidden-boot { opacity: 0; visibility: hidden; pointer-events: none; }
     .boot-center { display: flex; flex-direction: column; align-items: center; gap: 18px; width: 100%; }
@@ -110,15 +111,23 @@
     .lock-screen {
       position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column;
       justify-content: space-between; padding: 86px 26px 44px; color: #ffffff;
-      overflow: hidden; transition: transform var(--anim-slow) var(--spring-ease), opacity var(--anim-med) ease;
+      overflow: hidden;
+      transform: translate3d(0, 0, 0); opacity: 1;
+      transition: transform var(--dur-unlock) var(--ease-ios-close), opacity 220ms ease, background-color var(--dur-aod) ease;
       will-change: transform, opacity;
     }
+    .lock-screen.unlocking,
     .lock-screen.unlocked { transform: translate3d(0, -100%, 0); opacity: 0; pointer-events: none; }
-    .ls-layer-bg { position: absolute; inset: 0; z-index: 0; background-size: cover; background-position: center; }
-    .ls-tint-layer { position: absolute; inset: 0; z-index: 1; background: rgba(0, 0, 0, var(--ls-tint)); pointer-events: none; }
-    .ls-layer-clock { position: relative; z-index: 2; text-align: center; }
+    .ls-layer-bg { position: absolute; inset: 0; z-index: 0; background-size: cover; background-position: center; transition: opacity 260ms ease; }
+    .ls-tint-layer { position: absolute; inset: 0; z-index: 1; background: rgba(0, 0, 0, var(--ls-tint)); pointer-events: none; transition: opacity 260ms ease; }
+    .ls-layer-clock {
+      position: relative; z-index: 2; text-align: center;
+      transform: translate3d(0, 0, 0);
+      transition: transform var(--dur-aod) var(--ease-out-lite), opacity 240ms ease;
+      will-change: transform;
+    }
     .ls-layer-clock.align-left { text-align: left; }
-    .ls-date { font-size: 15px; font-weight: 500; opacity: 0.9; margin-bottom: 4px; }
+    .ls-date { font-size: 15px; font-weight: 500; opacity: 0.9; margin-bottom: 4px; transition: opacity 220ms ease; }
     .ls-clock { font-size: 74px; font-weight: 700; line-height: 0.98; letter-spacing: -0.03em; }
     .ls-clock .first-digit-red { color: #ff3b30; }
     .ls-font-display { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif; font-weight: 700; }
@@ -126,14 +135,15 @@
     .ls-font-rounded { font-family: "Nunito", "SF Pro Rounded", sans-serif; font-weight: 800; }
     .ls-font-condensed { font-family: "Arial Narrow", "Roboto Condensed", sans-serif; font-weight: 700; letter-spacing: -0.05em; }
     .ls-font-serif { font-family: Georgia, "Times New Roman", serif; font-weight: 700; }
-    .ls-bottom { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+    .ls-bottom { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 18px; transition: opacity 220ms ease; }
     .ls-actions { width: 100%; display: flex; justify-content: flex-end; padding: 0 6px; }
     .ls-circle-btn {
       width: 46px; height: 46px; border-radius: 50%; background: rgba(255, 255, 255, 0.18);
-      backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.22);
       display: flex; align-items: center; justify-content: center; font-size: 19px; color: #ffffff; cursor: pointer;
     }
 
+    /* AOD: часы плавно съезжают вниз */
     .phone-screen.aod-mode .ls-layer-bg,
     .phone-screen.aod-mode .ls-tint-layer,
     .phone-screen.aod-mode .ls-bottom,
@@ -142,88 +152,98 @@
     .phone-screen.aod-mode .app-viewport,
     .phone-screen.aod-mode .shade-panel,
     .phone-screen.aod-mode .status-bar { opacity: 0 !important; pointer-events: none !important; }
-    .phone-screen.aod-mode .lock-screen { transform: none !important; opacity: 1 !important; pointer-events: auto !important; background: #000000 !important; }
+    .phone-screen.aod-mode .lock-screen { transform: translate3d(0, 0, 0) !important; opacity: 1 !important; pointer-events: auto !important; background: #000000 !important; }
+    .phone-screen.aod-mode .ls-layer-clock { transform: translate3d(0, 28vh, 0); }
+    .phone-screen.aod-mode .ls-date { opacity: 0; }
     .phone-screen.aod-mode .ls-clock { color: rgba(255, 255, 255, 0.72); }
 
     .home-screen {
       position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column;
       justify-content: space-between; padding: 54px 0 30px; background-size: cover; background-position: center;
-      transition: transform var(--anim-med) var(--close-ease), opacity var(--anim-fast) ease;
+      transform: translate3d(0, 0, 0) scale(1); opacity: 1;
+      transition: transform var(--dur-open) var(--ease-ios-open), opacity var(--dur-open) ease;
       will-change: transform, opacity;
     }
-    .home-screen.app-active { transform: scale3d(0.95, 0.95, 1); opacity: 0.45; }
+    .home-screen.locked-peek { transform: translate3d(0, 0, 0) scale(0.95); opacity: 0.72; }
+    .home-screen.app-active { transform: translate3d(0, 0, 0) scale(0.935); opacity: 0.48; transition: transform var(--dur-open) var(--ease-ios-open), opacity 220ms ease; }
 
-    .pages-viewport { flex: 1; width: 100%; overflow: hidden; position: relative; touch-action: pan-y; perspective: 900px; }
+    .pages-viewport { flex: 1; width: 100%; overflow: hidden; position: relative; touch-action: pan-y; }
     .pages-slider { position: relative; width: 100%; height: 100%; }
     .home-page { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0 18px; display: flex; flex-direction: column; gap: 14px; will-change: transform, opacity; backface-visibility: hidden; }
 
     .widgets-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; min-height: 54px; border-radius: 22px; }
     .widgets-grid.drag-target { background: rgba(10, 132, 255, 0.16); outline: 1.5px dashed rgba(10, 132, 255, 0.7); }
     .widget-card {
-      border-radius: 24px; background: rgba(20, 22, 28, 0.68); backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 24px; background: rgba(20, 22, 28, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       padding: 13px 14px; color: #ffffff; cursor: pointer; position: relative;
-      transition: transform var(--anim-fast) ease;
+      transition: transform 140ms ease;
     }
     .widget-clock-bare {
-      grid-column: 1 / -1; background: transparent !important; backdrop-filter: none !important;
-      -webkit-backdrop-filter: none !important; border: none !important; padding: 6px 4px 2px;
+      grid-column: 1 / -1; background: transparent !important; border: none !important; padding: 6px 4px 2px;
       display: flex; align-items: center; justify-content: center;
     }
-    .op-clock-digits { font-size: 56px; font-weight: 800; line-height: 1; letter-spacing: -0.04em; color: #ffffff; text-shadow: 0 3px 12px rgba(0, 0, 0, 0.45); }
+    .op-clock-digits { font-size: 56px; font-weight: 800; line-height: 1; letter-spacing: -0.04em; color: #ffffff; text-shadow: 0 3px 10px rgba(0, 0, 0, 0.45); }
     .op-clock-digits .op-red { color: #ff3b30; }
     .widget-square { aspect-ratio: 1 / 1.02; display: flex; flex-direction: column; justify-content: space-between; }
 
     .app-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px 10px; align-content: start; }
-    .app-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; position: relative; transition: transform var(--anim-fast) ease; }
+    .app-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; position: relative; transition: transform 140ms ease; }
+    .app-tile:active { transform: scale(0.92); }
+    .app-tile.launching .app-icon-box,
+    .app-tile.launching .app-label { opacity: 0; transition: opacity 110ms ease; }
     .app-icon-box {
       width: var(--icon-size); height: var(--icon-size); border-radius: var(--icon-radius);
       display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 600;
-      color: #ffffff; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.32); position: relative; overflow: hidden;
-      transition: border-radius var(--anim-fast) ease;
+      color: #ffffff; position: relative; overflow: hidden;
+      transition: border-radius 160ms ease, opacity 140ms ease;
     }
     .app-icon-box img { width: 100%; height: 100%; object-fit: cover; }
     .app-icon-box svg { width: 58%; height: 58%; }
-    .app-label { font-size: 11px; font-weight: 500; color: #ffffff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85); max-width: 76px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+    .app-label { font-size: 11px; font-weight: 500; color: #ffffff; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85); max-width: 76px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; transition: opacity 140ms ease; }
 
     @keyframes wiggle {
-      0%, 100% { transform: rotate(-1.5deg); }
-      50% { transform: rotate(1.5deg); }
+      0%, 100% { transform: rotate(-1.4deg); }
+      50% { transform: rotate(1.4deg); }
     }
-    .home-screen.edit-mode .app-tile { animation: wiggle 0.38s infinite ease-in-out; }
-    .home-screen.edit-mode .widget-card { animation: wiggle 0.45s infinite ease-in-out; }
+    .home-screen.edit-mode .app-tile { animation: wiggle 0.4s infinite ease-in-out; }
+    .home-screen.edit-mode .widget-card { animation: wiggle 0.48s infinite ease-in-out; }
     .edit-sheet {
       position: absolute; left: 10px; right: 10px; bottom: 34px; z-index: 95;
-      background: rgba(18, 18, 24, 0.96); backdrop-filter: blur(20px);
+      background: rgba(18, 18, 24, 0.97);
       border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 26px; padding: 14px;
       transform: translate3d(0, 130%, 0); opacity: 0; pointer-events: none;
-      transition: transform var(--anim-med) var(--spring-ease), opacity var(--anim-fast) ease;
+      transition: transform 240ms var(--ease-out-lite), opacity 160ms ease;
     }
     .edit-sheet.open { transform: translate3d(0, 0, 0); opacity: 1; pointer-events: auto; }
 
     .drag-source { opacity: 0.25 !important; transform: scale(0.94) !important; }
     .drag-ghost {
-      position: fixed; z-index: 9999; pointer-events: none; transform: translate3d(-50%, -50%, 0) scale(1.08);
+      position: fixed; z-index: 9999; pointer-events: none; transform: translate3d(-50%, -50%, 0) scale(1.06);
       display: flex; flex-direction: column; align-items: center; gap: 5px;
     }
     .drag-target { outline: 2px dashed rgba(10, 132, 255, 0.85); border-radius: 26px; background: rgba(10, 132, 255, 0.12); }
-    .drag-over .app-icon-box { transform: scale(1.08); box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.9); }
+    .drag-over .app-icon-box { transform: scale(1.06); }
 
+    /* iOS / HyperOS icon-to-window morph layer (реальная геометрия без плющащего scale) */
     .icon-stretch-layer {
-      position: absolute; z-index: 150; pointer-events: none; display: none;
+      position: absolute; left: 0; top: 0; z-index: 150; pointer-events: none; display: none;
       align-items: center; justify-content: center; overflow: hidden;
-      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
-      will-change: transform, opacity;
-      transform-origin: top left;
+      will-change: left, top, width, height, border-radius, opacity;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
     }
     .icon-stretch-layer.active { display: flex; }
-    .icon-stretch-layer img { width: 100%; height: 100%; object-fit: cover; }
-    .icon-stretch-layer svg { width: 46%; height: 46%; }
+    .icon-stretch-glyph {
+      width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+      transition: opacity 150ms ease, transform 240ms var(--ease-ios-open);
+      will-change: opacity, transform;
+    }
+    .icon-stretch-glyph img { width: 100%; height: 100%; object-fit: cover; }
+    .icon-stretch-glyph svg { width: 52%; height: 52%; }
 
     .liquid-dock {
       margin: 0 14px; height: 78px; border-radius: 30px;
-      background: rgba(255, 255, 255, 0.14); backdrop-filter: blur(20px) saturate(140%);
-      -webkit-backdrop-filter: blur(20px) saturate(140%); border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.16); border: 1px solid rgba(255, 255, 255, 0.22);
       display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; padding: 0 10px;
     }
     .liquid-dock .app-label { display: none; }
@@ -234,7 +254,7 @@
     }
     .gnome-desk.active { display: flex; }
     .gnome-topbar {
-      height: 28px; background: rgba(16, 16, 20, 0.9);
+      height: 28px; background: rgba(16, 16, 20, 0.92);
       display: flex; align-items: center; justify-content: space-between; padding: 0 14px;
       font-size: 12px; font-weight: 600; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     }
@@ -243,14 +263,14 @@
     .gnome-dock {
       position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
       height: 58px; padding: 0 12px; border-radius: 18px;
-      background: rgba(24, 24, 28, 0.78);
+      background: rgba(24, 24, 28, 0.85);
       border: 1px solid rgba(255, 255, 255, 0.16); display: flex; align-items: center; gap: 10px;
     }
     .gnome-dock-item {
       width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center;
-      font-size: 20px; cursor: pointer; overflow: hidden; transition: transform var(--anim-fast) ease;
+      font-size: 20px; cursor: pointer; overflow: hidden; transition: transform 140ms ease;
     }
-    .gnome-dock-item:hover { transform: scale(1.1) translateY(-2px); }
+    .gnome-dock-item:hover { transform: scale(1.08) translateY(-2px); }
     .gnome-dock-item img { width: 100%; height: 100%; object-fit: cover; }
     .gnome-dock-item svg { width: 56%; height: 56%; }
     .gnome-shortcut {
@@ -267,13 +287,16 @@
 
     .app-viewport {
       position: absolute; inset: 0; z-index: 55; background: var(--bg-canvas); color: var(--text-primary);
-      display: none; flex-direction: column; overflow: hidden; min-height: 0; opacity: 0;
-      transform: scale3d(0.96, 0.96, 1);
-      transition: opacity var(--anim-fast) ease, transform var(--anim-med) var(--spring-ease);
+      display: none; flex-direction: column; overflow: hidden; min-height: 0;
+      opacity: 0; transform: translate3d(0, 14px, 0) scale(0.97);
+      transition: opacity 220ms var(--ease-ios-open) 90ms, transform var(--dur-open) var(--ease-ios-open);
       will-change: transform, opacity;
     }
-    .app-viewport.visible { display: flex; opacity: 1; transform: scale3d(1, 1, 1); }
-    .app-viewport.closing { opacity: 0; transform: scale3d(0.94, 0.94, 1); transition: opacity var(--anim-fast) ease, transform var(--anim-med) var(--close-ease); }
+    .app-viewport.visible { display: flex; opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+    .app-viewport.closing {
+      opacity: 0; transform: translate3d(0, 8px, 0) scale(0.95);
+      transition: opacity 160ms var(--ease-ios-close), transform var(--dur-close) var(--ease-ios-close);
+    }
     .app-header {
       padding: 46px 18px 10px; background: var(--bg-canvas);
       display: flex; align-items: center; justify-content: space-between;
@@ -322,10 +345,10 @@
 
     .ios-switch { position: relative; width: 46px; height: 27px; flex-shrink: 0; }
     .ios-switch input { opacity: 0; width: 0; height: 0; }
-    .ios-slider { position: absolute; inset: 0; background: #39393d; border-radius: 999px; cursor: pointer; transition: background var(--anim-fast) ease; }
+    .ios-slider { position: absolute; inset: 0; background: #39393d; border-radius: 999px; cursor: pointer; transition: background 150ms ease; }
     .ios-slider::before {
       content: ""; position: absolute; width: 23px; height: 23px; left: 2px; top: 2px;
-      background: #ffffff; border-radius: 50%; transition: transform var(--anim-fast) ease;
+      background: #ffffff; border-radius: 50%; transition: transform 150ms ease;
     }
     .ios-switch input:checked + .ios-slider { background: #34c759; }
     .ios-switch input:checked + .ios-slider::before { transform: translate3d(19px, 0, 0); }
@@ -339,10 +362,10 @@
 
     .shade-panel {
       position: absolute; inset: 0; z-index: 88;
-      background: rgba(14, 14, 18, 0.94); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      background: rgba(14, 14, 18, 0.96);
       padding: 56px 16px 34px; display: flex; flex-direction: column; justify-content: space-between; color: #ffffff;
       transform: translate3d(0, -100%, 0); opacity: 0; pointer-events: none;
-      transition: transform var(--anim-med) var(--spring-ease), opacity var(--anim-fast) ease;
+      transition: transform 240ms var(--ease-out-lite), opacity 150ms ease;
       will-change: transform, opacity;
     }
     .shade-panel.open { transform: translate3d(0, 0, 0); opacity: 1; pointer-events: auto; }
@@ -351,7 +374,7 @@
     .cc-tile {
       border-radius: 20px; padding: 14px; background: rgba(255, 255, 255, 0.12);
       border: 1px solid rgba(255, 255, 255, 0.08); display: flex; flex-direction: column; justify-content: space-between;
-      min-height: 76px; cursor: pointer; transition: background var(--anim-fast) ease, transform 0.1s ease;
+      min-height: 76px; cursor: pointer; transition: background 140ms ease, transform 90ms ease;
     }
     .cc-tile:active { transform: scale(0.96); }
     .cc-tile.active { background: #0a84ff; color: #ffffff; }
@@ -374,44 +397,18 @@
     .home-bar-zone {
       position: absolute; bottom: 0; left: 0; right: 0; height: 26px; z-index: 98;
       display: flex; align-items: center; justify-content: center; cursor: pointer;
-      transition: opacity var(--anim-med) ease;
     }
     .home-bar-pill { width: 128px; height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.78); }
     body.desk-mode .home-bar-zone { display: none; }
 
-    /* Low-performance mode & fullscreen optimizations */
-    body.low-perf,
-    body.fullscreen-os {
-      --spring-ease: cubic-bezier(0.2, 0.85, 0.3, 1);
-      --close-ease: cubic-bezier(0.25, 0.75, 0.25, 1);
-      --anim-fast: 0.12s;
-      --anim-med: 0.18s;
-      --anim-slow: 0.24s;
+    body.low-perf {
+      --dur-open: 260ms;
+      --dur-close: 230ms;
+      --dur-unlock: 260ms;
+      --dur-aod: 320ms;
     }
-    body.low-perf .widget-card,
-    body.low-perf .liquid-dock,
-    body.low-perf .shade-panel,
-    body.low-perf .call-banner,
-    body.low-perf .edit-sheet,
-    body.low-perf .ls-circle-btn,
-    body.low-perf .about-pill-row,
-    body.fullscreen-os .widget-card,
-    body.fullscreen-os .liquid-dock,
-    body.fullscreen-os .shade-panel,
-    body.fullscreen-os .call-banner,
-    body.fullscreen-os .edit-sheet,
-    body.fullscreen-os .ls-circle-btn {
-      backdrop-filter: none !important;
-      -webkit-backdrop-filter: none !important;
-    }
-    body.low-perf .widget-card { background: rgba(20, 22, 28, 0.88); }
-    body.low-perf .liquid-dock { background: rgba(28, 30, 36, 0.86); }
-    body.low-perf .shade-panel { background: rgba(14, 14, 18, 0.98); }
-    body.low-perf .app-icon-box,
-    body.low-perf .icon-stretch-layer { box-shadow: none !important; }
     body.low-perf .home-screen.edit-mode .app-tile,
     body.low-perf .home-screen.edit-mode .widget-card { animation: none; }
-    body.low-perf .pages-viewport { perspective: none; }
   </style>
 </head>
 <body>
@@ -496,7 +493,7 @@
         </div>
 
         <!-- 3. HOME SCREEN -->
-        <div class="home-screen" id="homeScreen">
+        <div class="home-screen locked-peek" id="homeScreen">
           <div class="pages-viewport" id="pagesViewport">
             <div class="pages-slider" id="pagesSlider">
               <div class="home-page" id="homePage0">
@@ -653,7 +650,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'nubl_os_state_v10';
+    const STORAGE_KEY = 'nubl_os_state_v12';
     const BOOT_LOGO_URL = "";
 
     const ICONS = {
@@ -713,8 +710,9 @@
     let lastTimeStr = '09:41';
     let fakeCallTimer = null;
     let activeIncomingCall = null;
-    let launchTimeout = null;
-    let closeTimeout = null;
+    let unlockTimer = null;
+    let appAnimTimer = null;
+    let activeLaunchTile = null;
 
     function detectLowPerf() {
       const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -859,7 +857,7 @@
 
     function restoreState() {
       try {
-        ['nubl_os_state_v6', 'nubl_os_state_v7', 'nubl_os_state_v8', 'nubl_os_state_v9'].forEach(k => localStorage.removeItem(k));
+        ['nubl_os_state_v6', 'nubl_os_state_v7', 'nubl_os_state_v8', 'nubl_os_state_v9', 'nubl_os_state_v10', 'nubl_os_state_v11'].forEach(k => localStorage.removeItem(k));
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return;
         const s = JSON.parse(raw);
@@ -1463,24 +1461,47 @@
     }
 
     function unlockPhone() {
+      clearTimeout(unlockTimer);
+      const ls = document.getElementById('lockScreen');
+      const home = document.getElementById('homeScreen');
+      const screen = document.getElementById('phoneScreen');
+
       state.aodActive = false;
-      document.getElementById('phoneScreen').classList.remove('aod-mode');
+      screen.classList.remove('aod-mode');
       state.locked = false;
-      document.getElementById('lockScreen').classList.add('unlocked');
+
+      if (home) home.classList.remove('locked-peek');
+      if (ls) {
+        ls.classList.remove('unlocked');
+        ls.classList.add('unlocking');
+        unlockTimer = setTimeout(() => {
+          if (!state.locked) ls.classList.add('unlocked');
+        }, state.lowPerfActive ? 260 : 340);
+      }
     }
+
     function lockPhone() {
+      clearTimeout(unlockTimer);
       stopCameraStream();
       closeShades();
       setHomeEditMode(false);
       if (state.deskMode) exitDeskMode();
       if (state.activeAppId) closeApp();
+
       state.locked = true;
-      document.getElementById('lockScreen').classList.remove('unlocked');
+      const ls = document.getElementById('lockScreen');
+      const home = document.getElementById('homeScreen');
+      if (home) home.classList.add('locked-peek');
+      if (ls) {
+        ls.classList.remove('unlocked', 'unlocking');
+      }
     }
+
     function wakeFromAod() {
       state.aodActive = false;
       document.getElementById('phoneScreen').classList.remove('aod-mode');
     }
+
     function togglePower() {
       const screen = document.getElementById('phoneScreen');
       if (state.aodActive) { wakeFromAod(); return; }
@@ -1488,6 +1509,7 @@
       state.aodActive = true;
       screen.classList.add('aod-mode');
     }
+
     function adjustVolume(delta) {
       state.volume = Math.max(0, Math.min(100, state.volume + delta));
       audioEngine.volume = state.volume / 100;
@@ -1726,8 +1748,8 @@
       const p1 = document.getElementById('homePage1');
       if (!p0 || !p1) return;
       const eff = state.lowPerfActive && state.pageEffect === 'cube' ? 'slide' : (state.pageEffect || 'slide');
-      const dur = state.lowPerfActive ? '0.18s' : '0.36s';
-      const ease = animate ? `transform ${dur} var(--spring-ease), opacity ${dur} ease` : 'none';
+      const dur = state.lowPerfActive ? '200ms' : '300ms';
+      const ease = animate ? `transform ${dur} var(--ease-ios-open), opacity ${dur} ease` : 'none';
       p0.style.transition = ease;
       p1.style.transition = ease;
 
@@ -1737,23 +1759,23 @@
       if (eff === 'cube') {
         p0.style.transformOrigin = 'right center';
         p1.style.transformOrigin = 'left center';
-        p0.style.transform = `translate3d(${t0}%, 0, 0) rotateY(${-progress * 68}deg)`;
-        p1.style.transform = `translate3d(${t1}%, 0, 0) rotateY(${(1 - progress) * 68}deg)`;
-        p0.style.opacity = String(Math.max(0.25, 1 - progress * 0.65));
-        p1.style.opacity = String(Math.max(0.25, progress));
+        p0.style.transform = `translate3d(${t0}%, 0, 0) rotateY(${-progress * 55}deg)`;
+        p1.style.transform = `translate3d(${t1}%, 0, 0) rotateY(${(1 - progress) * 55}deg)`;
+        p0.style.opacity = String(Math.max(0.3, 1 - progress * 0.6));
+        p1.style.opacity = String(Math.max(0.3, progress));
       } else if (eff === 'fade') {
-        p0.style.transform = `translate3d(${t0 * 0.15}%, 0, 0) scale(${1 - progress * 0.06})`;
-        p1.style.transform = `translate3d(${t1 * 0.15}%, 0, 0) scale(${0.94 + progress * 0.06})`;
+        p0.style.transform = `translate3d(${t0 * 0.15}%, 0, 0) scale(${1 - progress * 0.05})`;
+        p1.style.transform = `translate3d(${t1 * 0.15}%, 0, 0) scale(${0.95 + progress * 0.05})`;
         p0.style.opacity = String(Math.max(0, 1 - progress));
         p1.style.opacity = String(Math.max(0, progress));
       } else if (eff === 'stack') {
-        p0.style.transform = `translate3d(${t0 * 0.35}%, 0, 0) scale(${1 - progress * 0.12})`;
+        p0.style.transform = `translate3d(${t0 * 0.35}%, 0, 0) scale(${1 - progress * 0.1})`;
         p1.style.transform = `translate3d(${t1}%, 0, 0)`;
-        p0.style.opacity = String(Math.max(0.35, 1 - progress * 0.55));
+        p0.style.opacity = String(Math.max(0.4, 1 - progress * 0.5));
         p1.style.opacity = '1';
       } else if (eff === 'zoom') {
-        const z0 = 1 - Math.sin(progress * Math.PI) * 0.14;
-        const z1 = 1 - Math.sin((1 - progress) * Math.PI) * 0.14;
+        const z0 = 1 - Math.sin(progress * Math.PI) * 0.12;
+        const z1 = 1 - Math.sin((1 - progress) * Math.PI) * 0.12;
         p0.style.transform = `translate3d(${t0}%, 0, 0) scale(${z0})`;
         p1.style.transform = `translate3d(${t1}%, 0, 0) scale(${z1})`;
         p0.style.opacity = '1';
@@ -1786,11 +1808,9 @@
         startX = e.clientX;
         startY = e.clientY;
         startOffset = pageOffset;
-        vp.classList.add('dragging');
         clearTimeout(holdTimer);
         holdTimer = setTimeout(() => {
           tracking = false;
-          vp.classList.remove('dragging');
           setHomeEditMode(true);
         }, 3000);
       });
@@ -1809,7 +1829,6 @@
         clearTimeout(holdTimer);
         if (!tracking) return;
         tracking = false;
-        vp.classList.remove('dragging');
         setHomePage(pageOffset > 0.45 ? 1 : 0, true);
       };
       vp.addEventListener('pointerup', finish);
@@ -1873,7 +1892,7 @@
           if (!moved && !state.homeEditMode) {
             if (app.id === 'nubldesk') enterDeskMode();
             else if (app.isWebApp && app.url) openBrowserAtUrl(app.url);
-            else openApp(app.id, iconBox, app);
+            else openApp(app.id, iconBox, app, tile);
           }
           clearDragHighlights();
           return;
@@ -1945,16 +1964,19 @@
       closeApp();
     }
 
-    function buildStretchHtml(meta) {
-      if (meta.customIconUrl) return `<img src="${meta.customIconUrl}" alt="" />`;
-      if (meta.svgKey && SVG_ICONS[meta.svgKey]) return SVG_ICONS[meta.svgKey];
-      return `<span style="font-size:32px;font-weight:700;color:#fff;">${meta.badge || '◉'}</span>`;
+    function buildMorphHtml(meta) {
+      if (meta.customIconUrl) return `<div class="icon-stretch-glyph"><img src="${meta.customIconUrl}" alt="" /></div>`;
+      if (meta.svgKey && SVG_ICONS[meta.svgKey]) return `<div class="icon-stretch-glyph">${SVG_ICONS[meta.svgKey]}</div>`;
+      return `<div class="icon-stretch-glyph"><span style="font-size:34px;font-weight:700;color:#fff;">${meta.badge || '◉'}</span></div>`;
     }
 
-    function openApp(rawId, iconEl, appMeta) {
+    function getScreenRadius() {
+      return document.body.classList.contains('fullscreen-os') ? 0 : 40;
+    }
+
+    function openApp(rawId, iconEl, appMeta, tileEl) {
       if (state.isAnimatingLaunch) return;
-      clearTimeout(launchTimeout);
-      clearTimeout(closeTimeout);
+      clearTimeout(appAnimTimer);
 
       const appId = normalizeAppId(rawId);
       const viewport = document.getElementById('appViewport');
@@ -1966,6 +1988,10 @@
       if (state.aodActive) wakeFromAod();
       if (state.locked) unlockPhone();
 
+      if (activeLaunchTile) activeLaunchTile.classList.remove('launching');
+      activeLaunchTile = tileEl || (iconEl && iconEl.closest ? iconEl.closest('.app-tile') : null);
+      if (activeLaunchTile) activeLaunchTile.classList.add('launching');
+
       state.activeAppId = appId;
       state.settingsSubpage = null;
       state.lastIconEl = iconEl || null;
@@ -1976,63 +2002,72 @@
       if (appBody) appBody.scrollTop = 0;
 
       renderAppContent(appId);
-      if (appId === 'camera') setTimeout(startCameraStream, 60);
+      if (appId === 'camera') setTimeout(startCameraStream, 80);
 
       const screenRect = screen.getBoundingClientRect();
       const iconRect = (iconEl && iconEl.getBoundingClientRect) ? iconEl.getBoundingClientRect() : {
         left: screenRect.left + screenRect.width * 0.4,
         top: screenRect.top + screenRect.height * 0.4,
-        width: 58, height: 58
+        width: state.iconSize, height: state.iconSize
       };
 
       const startX = iconRect.left - screenRect.left;
       const startY = iconRect.top - screenRect.top;
-      const sx = Math.max(0.08, (iconRect.width || 58) / Math.max(1, screenRect.width));
-      const sy = Math.max(0.08, (iconRect.height || 58) / Math.max(1, screenRect.height));
+      const startW = iconRect.width || state.iconSize;
+      const startH = iconRect.height || state.iconSize;
+      const endRadius = getScreenRadius();
+      const dur = state.lowPerfActive ? 260 : 340;
 
       state.isAnimatingLaunch = true;
       viewport.classList.remove('closing', 'visible');
 
-      if (state.lowPerfActive) {
-        viewport.classList.add('visible');
-        if (home && !state.deskMode) home.classList.add('app-active');
-        state.isAnimatingLaunch = false;
-        return;
-      }
-
-      const dur = state.fullscreenMode ? '0.2s' : '0.32s';
       stretch.style.transition = 'none';
       stretch.style.background = meta.color || '#1c1c1e';
-      stretch.style.width = `${screenRect.width}px`;
-      stretch.style.height = `${screenRect.height}px`;
-      stretch.style.borderRadius = '24px';
-      stretch.style.transform = `translate3d(${startX}px, ${startY}px, 0) scale3d(${sx}, ${sy}, 1)`;
+      stretch.style.left = `${startX}px`;
+      stretch.style.top = `${startY}px`;
+      stretch.style.width = `${startW}px`;
+      stretch.style.height = `${startH}px`;
+      stretch.style.borderRadius = ICON_SHAPES[state.iconShape] || '16px';
       stretch.style.opacity = '1';
-      stretch.innerHTML = buildStretchHtml(meta);
+      stretch.innerHTML = buildMorphHtml(meta);
       stretch.classList.add('active');
+
+      const glyph = stretch.querySelector('.icon-stretch-glyph');
+      if (glyph) {
+        glyph.style.transition = 'none';
+        glyph.style.opacity = '1';
+        glyph.style.transform = 'scale(1)';
+      }
 
       if (home && !state.deskMode) home.classList.add('app-active');
 
       requestAnimationFrame(() => {
-        stretch.style.transition = `transform ${dur} var(--spring-ease), border-radius ${dur} ease, opacity 0.16s ease ${dur}`;
-        stretch.style.transform = 'translate3d(0, 0, 0) scale3d(1, 1, 1)';
-        stretch.style.borderRadius = '0px';
+        stretch.style.transition = `left ${dur}ms var(--ease-ios-open), top ${dur}ms var(--ease-ios-open), width ${dur}ms var(--ease-ios-open), height ${dur}ms var(--ease-ios-open), border-radius ${dur}ms var(--ease-ios-open), opacity 180ms ease ${Math.round(dur * 0.62)}ms`;
+        stretch.style.left = '0px';
+        stretch.style.top = '0px';
+        stretch.style.width = `${screenRect.width}px`;
+        stretch.style.height = `${screenRect.height}px`;
+        stretch.style.borderRadius = `${endRadius}px`;
+        stretch.style.opacity = '0';
 
-        launchTimeout = setTimeout(() => {
-          viewport.classList.add('visible');
-          stretch.style.opacity = '0';
-          closeTimeout = setTimeout(() => {
-            stretch.classList.remove('active');
-            state.isAnimatingLaunch = false;
-          }, 180);
-        }, 160);
+        if (glyph) {
+          glyph.style.transition = `opacity 160ms ease, transform ${Math.round(dur * 0.7)}ms var(--ease-ios-open)`;
+          glyph.style.opacity = '0';
+          glyph.style.transform = 'scale(0.72)';
+        }
+
+        viewport.classList.add('visible');
+
+        appAnimTimer = setTimeout(() => {
+          stretch.classList.remove('active');
+          state.isAnimatingLaunch = false;
+        }, dur + 60);
       });
     }
 
     function closeApp() {
       stopCameraStream();
-      clearTimeout(launchTimeout);
-      clearTimeout(closeTimeout);
+      clearTimeout(appAnimTimer);
 
       const viewport = document.getElementById('appViewport');
       const screen = document.getElementById('phoneScreen');
@@ -2042,57 +2077,73 @@
 
       if (home) home.classList.remove('app-active');
 
-      if (state.lowPerfActive) {
-        viewport.classList.remove('visible', 'closing');
-        stretch.classList.remove('active');
-        state.activeAppId = null;
-        state.activeAppMeta = null;
-        state.settingsSubpage = null;
-        state.isAnimatingLaunch = false;
-        return;
-      }
-
       const meta = state.activeAppMeta || { color: '#1c1c1e', badge: '◉', customIconUrl: '' };
       const screenRect = screen.getBoundingClientRect();
       const iconRect = (state.lastIconEl && state.lastIconEl.getBoundingClientRect) ? state.lastIconEl.getBoundingClientRect() : {
         left: screenRect.left + screenRect.width * 0.4,
         top: screenRect.top + screenRect.height * 0.75,
-        width: 58, height: 58
+        width: state.iconSize, height: state.iconSize
       };
 
       const targetX = iconRect.left - screenRect.left;
       const targetY = iconRect.top - screenRect.top;
-      const sx = Math.max(0.08, (iconRect.width || 58) / Math.max(1, screenRect.width));
-      const sy = Math.max(0.08, (iconRect.height || 58) / Math.max(1, screenRect.height));
-      const dur = state.fullscreenMode ? '0.18s' : '0.26s';
+      const targetW = iconRect.width || state.iconSize;
+      const targetH = iconRect.height || state.iconSize;
+      const startRadius = getScreenRadius();
+      const dur = state.lowPerfActive ? 230 : 290;
 
       state.isAnimatingLaunch = true;
       stretch.style.transition = 'none';
       stretch.style.background = meta.color || '#1c1c1e';
+      stretch.style.left = '0px';
+      stretch.style.top = '0px';
       stretch.style.width = `${screenRect.width}px`;
       stretch.style.height = `${screenRect.height}px`;
-      stretch.style.borderRadius = '0px';
-      stretch.style.transform = 'translate3d(0, 0, 0) scale3d(1, 1, 1)';
-      stretch.style.opacity = '0.9';
-      stretch.innerHTML = buildStretchHtml(meta);
+      stretch.style.borderRadius = `${startRadius}px`;
+      stretch.style.opacity = '0';
+      stretch.innerHTML = buildMorphHtml(meta);
       stretch.classList.add('active');
+
+      const glyph = stretch.querySelector('.icon-stretch-glyph');
+      if (glyph) {
+        glyph.style.transition = 'none';
+        glyph.style.opacity = '0';
+        glyph.style.transform = 'scale(0.8)';
+      }
 
       viewport.classList.add('closing');
 
       requestAnimationFrame(() => {
-        stretch.style.transition = `transform ${dur} var(--close-ease), border-radius ${dur} ease, opacity 0.14s ease 0.12s`;
-        stretch.style.transform = `translate3d(${targetX}px, ${targetY}px, 0) scale3d(${sx}, ${sy}, 1)`;
-        stretch.style.borderRadius = '24px';
-        stretch.style.opacity = '0';
+        stretch.style.transition = `left ${dur}ms var(--ease-ios-close), top ${dur}ms var(--ease-ios-close), width ${dur}ms var(--ease-ios-close), height ${dur}ms var(--ease-ios-close), border-radius ${dur}ms var(--ease-ios-close), opacity 140ms ease`;
+        stretch.style.opacity = '0.96';
+        stretch.style.left = `${targetX}px`;
+        stretch.style.top = `${targetY}px`;
+        stretch.style.width = `${targetW}px`;
+        stretch.style.height = `${targetH}px`;
+        stretch.style.borderRadius = ICON_SHAPES[state.iconShape] || '16px';
 
-        closeTimeout = setTimeout(() => {
+        if (glyph) {
+          glyph.style.transition = `opacity 180ms ease ${Math.round(dur * 0.35)}ms, transform ${dur}ms var(--ease-ios-close)`;
+          glyph.style.opacity = '1';
+          glyph.style.transform = 'scale(1)';
+        }
+
+        appAnimTimer = setTimeout(() => {
+          stretch.style.transition = 'opacity 140ms ease';
+          stretch.style.opacity = '0';
           viewport.classList.remove('visible', 'closing');
-          stretch.classList.remove('active');
-          state.activeAppId = null;
-          state.activeAppMeta = null;
-          state.settingsSubpage = null;
-          state.isAnimatingLaunch = false;
-        }, 280);
+          if (activeLaunchTile) {
+            activeLaunchTile.classList.remove('launching');
+            activeLaunchTile = null;
+          }
+          setTimeout(() => {
+            stretch.classList.remove('active');
+            state.activeAppId = null;
+            state.activeAppMeta = null;
+            state.settingsSubpage = null;
+            state.isAnimatingLaunch = false;
+          }, 140);
+        }, dur);
       });
     }
 
